@@ -1,16 +1,16 @@
 <img width="1400" height="840" alt="image" src="https://github.com/user-attachments/assets/5810f01d-ec76-4cd3-a164-2a44443afc71" />
 
-# Hourglass – 2D sand physics simulation
+# Hourglass - 2D sand physics simulation
 
 A 2D hourglass drawn in its own window, with sand simulated as thousands of
 individual grains (particle physics with friction, bounce, air drag, cohesion,
 static charge, vibration and tilt).  It runs from a command prompt on **Windows**
 and **Ubuntu Linux** and is configured with a **JSON file**.
 
-* **Timer mode** – give it a duration (hours / minutes / seconds, `"1h30m"`, or a
+* **Timer mode** - give it a duration (hours / minutes / seconds, `"1h30m"`, or a
   future date and time).  The program works out how many grains are needed, fills
   the upper bulb and meters the flow so the sand runs out *at the requested time*.
-* **Particle mode** – give it a number of grains and watch them fall; the
+* **Particle mode** - give it a number of grains and watch them fall; the
   physics settings decide how they behave.
 
 > **Note on "Unreal".**  This is a standalone program (Python + pygame + numpy),
@@ -32,7 +32,7 @@ and **Ubuntu Linux** and is configured with a **JSON file**.
 
 ### Windows (Command Prompt or PowerShell)
 
-1. Install Python from <https://www.python.org/downloads/> – tick
+1. Install Python from <https://www.python.org/downloads/> - tick
    **"Add python.exe to PATH"** in the installer.
 2. Open a command prompt in the project folder (the one containing this README) and run:
 
@@ -93,7 +93,7 @@ Options override the same settings in the JSON file.
 | `--time-scale X` | Run the timer clock X times faster (preview long timers) |
 | `--tilt DEG` | Tilt the glass (degrees, clockwise) |
 | `--seed N` | Repeatable random start |
-| `--check` | Validate the config, print the plan (grain count, neck size, flow rate), exit – no window |
+| `--check` | Validate the config, print the plan (grain count, neck size, flow rate), exit - no window |
 | `--frames N`, `--screenshot out.png` | Run N frames at a fixed 60 fps step, optionally save a PNG, then exit |
 | `--version`, `-h` | Version / help |
 
@@ -113,7 +113,7 @@ python run_hourglass.py configs/timer_1min.json --check
 |---|---|
 | `Space` | Pause / resume (the timer pauses too) |
 | `F` | Flip the hourglass (animated). In timer mode the timer restarts; flipping mid-run returns only the time that is still in the upper bulb, like a real hourglass |
-| `R` | Re-read the config file and restart – edit the JSON, press `R` |
+| `R` | Re-read the config file and restart - edit the JSON, press `R` |
 | `← / →` | Tilt the glass 5° either way; `↑` levels it |
 | `H` | Show / hide the on-screen text |
 | `S` | Toggle shadows |
@@ -124,7 +124,7 @@ The window can be resized by dragging its edges.
 
 ## 4. Building a standalone executable (optional)
 
-Nothing needs compiling – Python runs the program directly.  If you want a single
+Nothing needs compiling - Python runs the program directly.  If you want a single
 file you can copy to a machine without Python, use PyInstaller:
 
 ```bat
@@ -144,12 +144,12 @@ to it if you want the samples.
 
 ## 5. Configuration
 
-A config file is a JSON object.  **Every setting is optional** – anything you
+A config file is a JSON object.  **Every setting is optional** - anything you
 leave out uses the default.  Sections: `timer`, `particles`, `particle`,
 `hourglass`, `physics`, `performance`, `appearance`, `window`, plus the top-level
 `"mode"`.
 
-* `configs/reference_all_options.json` lists every setting with its default value –
+* `configs/reference_all_options.json` lists every setting with its default value -
   copy it and delete what you don't need.
 * Keys starting with `_` (e.g. `"_comment"`) are ignored, so you can annotate files.
   `//` and `/* */` comments are also tolerated.
@@ -215,17 +215,17 @@ the neck wider to keep to the schedule.
 |---|---|---|
 | `count` | 1500 | Number of grains. Limited by `performance.max_particles` (a warning is printed if it is reduced) |
 
-### 5.4 `particle` (grain properties – both modes)
+### 5.4 `particle` (grain properties - both modes)
 
 | Setting | Default | Description |
 |---|---|---|
 | `size` | `"auto"` | Grain radius in world units, or `"auto"` to size grains so the count fills the upper bulb |
 | `size_variation` | 0.12 | Random ± fraction of radius variation (0 = identical grains) |
-| `fill_fraction` | 0.85 | How full the upper bulb is when `size` is `"auto"` (0.05–1) |
-| `initial_speed` | 0 | Random starting speed of each grain (units/s) – "particle speed" |
+| `fill_fraction` | 0.85 | How full the upper bulb is when `size` is `"auto"` (0.05-1) |
+| `initial_speed` | 0 | Random starting speed of each grain (units/s) - "particle speed" |
 | `max_speed` | 1000 | Speed limit (units/s); also keeps the simulation stable |
 | `friction` | 0.45 | Grain-to-grain friction (0 = marbles, 1+ = very sticky piles). Sets the angle of repose |
-| `restitution` | 0.12 | Bounciness 0–0.95 |
+| `restitution` | 0.12 | Bounciness 0-0.95 |
 
 If you give an explicit `size` that is too large for the requested count to fit in
 the upper bulb, only as many grains as fit are used and a note is printed.
@@ -239,7 +239,7 @@ the upper bulb, only as many grains as fit are used and a note is printed.
 | `neck_width` | `"auto"` | Inner neck width in world units, or `"auto"` (≈3.6 grain diameters, wider if a fast timer needs it) |
 | `neck_length` | 14 | Length of the straight section of the neck |
 | `bulb_shape` | `"classic"` | `classic` (smooth S-curve), `conical` (straight funnel, uses `bulb_angle`), `bell` (flared trumpet), `round` (spherical bulb), `parabolic` |
-| `bulb_angle` | 42 | Conical only: wall angle from vertical in degrees (5–85) |
+| `bulb_angle` | 42 | Conical only: wall angle from vertical in degrees (5-85) |
 | `allow_clogging` | `false` | When `false` the neck is never narrower than ~2.8 grain diameters (real sand arches and jams in narrower openings). Set `true` to allow a narrow, jam-prone neck |
 
 ### 5.6 `physics`
@@ -252,16 +252,16 @@ the upper bulb, only as many grains as fit are used and a note is printed.
 | `air_resistance` | 1.0 | Multiplier on quadratic air drag (0 = none) |
 | `air_pressure` | 1.0 | Atmospheres; scales air drag. 0 = vacuum, 5+ = dense gas |
 | `bulb_friction` | 0.35 | Grain-to-glass friction |
-| `moisture` | 0 | 0–1. Liquid bridges between grains: clumping, slower and clustered flow, sticks to glass, higher friction |
-| `static_electricity` | 0 | 0–1. Grains repel one another (loose, spread-out pile) and cling to the glass |
-| `vibration.amplitude` | 0 | Shake strength as a multiple of gravity (try 0.3–2) |
+| `moisture` | 0 | 0-1. Liquid bridges between grains: clumping, slower and clustered flow, sticks to glass, higher friction |
+| `static_electricity` | 0 | 0-1. Grains repel one another (loose, spread-out pile) and cling to the glass |
+| `vibration.amplitude` | 0 | Shake strength as a multiple of gravity (try 0.3-2) |
 | `vibration.frequency` | 25 | Shake frequency in Hz |
 | `vibration.axis` | `"both"` | `horizontal`, `vertical`, `both`, `random` |
 
 Tilt, vibration and gravity are applied as forces in the glass's own frame, so
 they work during the flip animation, and a vibrating glass also jitters slightly on screen.
 Bulb shape, neck width, bulb angle and bulb friction together set how the sand
-funnels – they are the "bulb angle and shape" controls.
+funnels - they are the "bulb angle and shape" controls.
 
 ### 5.7 `performance`
 
@@ -316,7 +316,7 @@ funnels – they are the "bulb angle and shape" controls.
 |---|---|
 | `timer_1min.json` | One-minute timer |
 | `timer_90min_preview.json` | 1 h 30 m timer previewed at 90× speed |
-| `timer_until.json` | Timer to a date/time (**edit the date – it must be in the future**) |
+| `timer_until.json` | Timer to a date/time (**edit the date - it must be in the future**) |
 | `timer_loop.json` | 20 s timer that beeps, flips and repeats |
 | `particles_demo.json` | 1500 grains, defaults |
 | `particles_big_grains.json` | Few large bouncy red grains |
@@ -330,15 +330,15 @@ funnels – they are the "bulb angle and shape" controls.
 
 ## 7. Performance tips
 
-* Physics cost grows with grain count.  On a typical laptop 1000–2000 grains
-  hold 60 fps; the default cap of 3000 is roughly 30–40 fps.  Moisture and static
+* Physics cost grows with grain count.  On a typical laptop 1000-2000 grains
+  hold 60 fps; the default cap of 3000 is roughly 30-40 fps.  Moisture and static
   electricity add cost because grains interact over a longer range.
 * For very long timers the grain count is capped, so each grain represents more
-  time and the sand trickles slowly – this is intentional.
+  time and the sand trickles slowly - this is intentional.
 * To go faster: lower `performance.substeps` to 2 or `iterations` to 3, lower
   `window.fps`, turn off `shadows.particle_shadows`, or shrink the window.
 * To go bigger: raise `performance.max_particles` (and expect lower frame rates).
-* Start-up takes 1–3 s while the collision field is built.
+* Start-up takes 1-3 s while the collision field is built.
 
 ## 8. Checking your config without opening a window
 
@@ -369,7 +369,7 @@ python tests/test_headless.py
 | Sand clogs in the neck | Widen the neck; keep `allow_clogging` false; reduce `moisture` / `static_electricity` / `friction` |
 | Slow / choppy | See [Performance tips](#7-performance-tips) |
 | No beep | There is no audio device or the mixer failed; the timer still works. Set `finish_sound` to `false` to silence the check |
-| A config setting is ignored | Check the console for an "unknown setting" warning – it is probably misspelled or in the wrong section |
+| A config setting is ignored | Check the console for an "unknown setting" warning - it is probably misspelled or in the wrong section |
 
 ## 10. Project layout
 
