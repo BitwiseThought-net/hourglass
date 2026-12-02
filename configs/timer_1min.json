@@ -1,0 +1,9 @@
+{
+  "_comment": "Timer mode: a one minute hourglass. Edit timer.* to change the time.",
+  "mode": "timer",
+  "timer": {
+    "hours": 0,
+    "minutes": 1,
+    "seconds": 0
+  }
+}

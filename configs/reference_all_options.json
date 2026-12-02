@@ -1,0 +1,98 @@
+{
+  "_comment": "Every setting with its default value. Delete anything you do not want to change.",
+  "mode": "timer",
+  "timer": {
+    "hours": 0.0,
+    "minutes": 1.0,
+    "seconds": 0.0,
+    "duration": null,
+    "until": null,
+    "time_scale": 1.0,
+    "grains_per_second": 10.0,
+    "min_grains": 60,
+    "on_finish": "hold",
+    "restart_delay": 3.0,
+    "finish_sound": true,
+    "flip_duration": 1.5
+  },
+  "particles": {
+    "count": 1500
+  },
+  "particle": {
+    "size": "auto",
+    "size_variation": 0.12,
+    "fill_fraction": 0.85,
+    "initial_speed": 0.0,
+    "max_speed": 1000.0,
+    "friction": 0.45,
+    "restitution": 0.12
+  },
+  "hourglass": {
+    "height": 1000.0,
+    "width": 520.0,
+    "neck_width": "auto",
+    "neck_length": 14.0,
+    "bulb_shape": "classic",
+    "bulb_angle": 42.0,
+    "allow_clogging": false
+  },
+  "physics": {
+    "gravity": 1.0,
+    "tilt": 0.0,
+    "viscosity": 0.0,
+    "air_resistance": 1.0,
+    "air_pressure": 1.0,
+    "bulb_friction": 0.35,
+    "moisture": 0.0,
+    "static_electricity": 0.0,
+    "vibration": {
+      "amplitude": 0.0,
+      "frequency": 25.0,
+      "axis": "both"
+    }
+  },
+  "performance": {
+    "max_particles": 3000,
+    "substeps": 3,
+    "iterations": 4,
+    "sdf_resolution": 2.5,
+    "seed": null
+  },
+  "appearance": {
+    "background_color": "#14161c",
+    "background_color2": null,
+    "outline_color": "#e6e9ef",
+    "outline_width": 6.0,
+    "glass_color": "#9fc4ff",
+    "glass_opacity": 0.12,
+    "glass_highlights": true,
+    "cap_color": null,
+    "cap_height": 26.0,
+    "particle_color": "#f0c36a",
+    "particle_opacity": 1.0,
+    "particle_color_variation": 0.12,
+    "particle_shading": true,
+    "shadows": {
+      "enabled": true,
+      "color": "#000000",
+      "opacity": 0.4,
+      "offset": [
+        18,
+        22
+      ],
+      "blur": 8,
+      "particle_shadows": true
+    }
+  },
+  "window": {
+    "width": 800,
+    "height": 900,
+    "title": "Hourglass",
+    "fullscreen": false,
+    "resizable": true,
+    "fps": 60,
+    "vsync": true,
+    "show_hud": true,
+    "hud_color": null
+  }
+}

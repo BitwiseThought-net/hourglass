@@ -1,0 +1,7 @@
+{
+  "_comment": "Particle mode: the number of grains is the main parameter. Sand starts in the upper bulb.",
+  "mode": "particles",
+  "particles": {
+    "count": 1500
+  }
+}

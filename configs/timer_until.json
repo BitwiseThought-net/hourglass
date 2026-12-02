@@ -1,0 +1,9 @@
+{
+  "_comment": "Timer mode with a target date/time (local time). It must be in the future when you start the program - edit it first.",
+  "mode": "timer",
+  "timer": {
+    "until": "2026-12-31 23:59:00",
+    "time_scale": 1.0,
+    "on_finish": "hold"
+  }
+}

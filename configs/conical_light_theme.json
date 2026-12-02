@@ -1,0 +1,21 @@
+{
+  "_comment": "Conical bulbs (30 degree walls) with a light colour scheme and no shadows.",
+  "mode": "timer",
+  "timer": {
+    "minutes": 2
+  },
+  "hourglass": {
+    "bulb_shape": "conical",
+    "bulb_angle": 30
+  },
+  "appearance": {
+    "background_color": "#f3efe6",
+    "outline_color": "#3b2f2f",
+    "glass_color": "#ffffff",
+    "glass_opacity": 0.5,
+    "particle_color": "#c8872e",
+    "shadows": {
+      "enabled": false
+    }
+  }
+}

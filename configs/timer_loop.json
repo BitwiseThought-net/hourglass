@@ -1,0 +1,10 @@
+{
+  "_comment": "A 20 second timer that beeps, flips itself and restarts forever.",
+  "mode": "timer",
+  "timer": {
+    "duration": "20s",
+    "on_finish": "flip",
+    "restart_delay": 2.0,
+    "finish_sound": true
+  }
+}

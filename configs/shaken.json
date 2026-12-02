@@ -1,0 +1,15 @@
+{
+  "_comment": "Vibrating hourglass tilted slightly.",
+  "mode": "particles",
+  "particles": {
+    "count": 1500
+  },
+  "physics": {
+    "tilt": 12,
+    "vibration": {
+      "amplitude": 0.8,
+      "frequency": 28,
+      "axis": "horizontal"
+    }
+  }
+}

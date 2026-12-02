@@ -1,0 +1,13 @@
+{
+  "_comment": "Static charge: grains repel each other and cling to the glass walls.",
+  "mode": "particles",
+  "particles": {
+    "count": 1500
+  },
+  "physics": {
+    "static_electricity": 0.9
+  },
+  "appearance": {
+    "particle_color": "#9ad1ff"
+  }
+}

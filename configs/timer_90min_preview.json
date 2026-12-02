@@ -1,0 +1,13 @@
+{
+  "_comment": "A 1 h 30 m timer previewed at 90x speed (runs out in about 1 minute). Set time_scale to 1 for the real thing.",
+  "mode": "timer",
+  "timer": {
+    "hours": 1,
+    "minutes": 30,
+    "seconds": 0,
+    "time_scale": 90
+  },
+  "performance": {
+    "max_particles": 2500
+  }
+}

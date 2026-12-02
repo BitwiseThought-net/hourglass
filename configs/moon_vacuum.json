@@ -1,0 +1,16 @@
+{
+  "_comment": "Low gravity, no air: slow floating grains.",
+  "mode": "particles",
+  "particles": {
+    "count": 1500
+  },
+  "physics": {
+    "gravity": 0.165,
+    "air_pressure": 0,
+    "viscosity": 0
+  },
+  "appearance": {
+    "background_color": "#050508",
+    "particle_color": "#c9c9c9"
+  }
+}

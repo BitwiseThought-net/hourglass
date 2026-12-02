@@ -1,0 +1,17 @@
+{
+  "_comment": "Few, large, bouncy grains (explicit grain radius in world units).",
+  "mode": "particles",
+  "particles": {
+    "count": 120
+  },
+  "particle": {
+    "size": 17,
+    "restitution": 0.45,
+    "friction": 0.2,
+    "size_variation": 0.25,
+    "fill_fraction": 0.9
+  },
+  "appearance": {
+    "particle_color": "#d9534f"
+  }
+}
