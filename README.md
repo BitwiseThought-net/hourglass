@@ -1,3 +1,5 @@
+<img width="1400" height="840" alt="image" src="https://github.com/user-attachments/assets/5810f01d-ec76-4cd3-a164-2a44443afc71" />
+
 # Hourglass – 2D sand physics simulation
 
 A 2D hourglass drawn in its own window, with sand simulated as thousands of
