@@ -1,0 +1,337 @@
+#include <cmath>
+
+#include "../src/app/app.hpp"
+#include "../src/app/null_platform.hpp"
+#include "test_framework.hpp"
+#include "test_helpers.hpp"
+
+using namespace hg;
+using namespace hg_test;
+
+namespace {
+
+WorldFactory factory_with(std::vector<std::string> overrides, std::string label = "CPU (test)") {
+    return [overrides, label]() {
+        Json u = Json::object();
+        apply_override(u, "performance.sdf_resolution=5");
+        apply_override(u, "performance.seed=5");
+        apply_override(u, "window.width=320");
+        apply_override(u, "window.height=360");
+        for (const auto& o : overrides) apply_override(u, o);
+        return std::make_pair(build_world(config_from_json(u)), label);
+    };
+}
+
+WorldFactory timer_factory(std::vector<std::string> extra = {}) {
+    std::vector<std::string> o = {"timer.duration=\"3s\"", "timer.min_grains=60", "timer.restart_delay=0.5",
+                                  "timer.flip_duration=0.4"};
+    o.insert(o.end(), extra.begin(), extra.end());
+    return factory_with(o);
+}
+
+WorldFactory particle_factory(std::vector<std::string> extra = {}) {
+    std::vector<std::string> o = {"mode=\"particles\"", "particles.count=100"};
+    o.insert(o.end(), extra.begin(), extra.end());
+    return factory_with(o);
+}
+
+bool tick_until_finished(App& app, int max_ticks = 60 * 40) {
+    for (int i = 0; i < max_ticks; ++i) {
+        app.tick(1.0 / 60);
+        if (app.state() == App::State::Finished) return true;
+    }
+    return false;
+}
+
+std::string joined(const std::vector<HudLine>& lines) {
+    std::string s;
+    for (const auto& l : lines) s += l.text + "\n";
+    return s;
+}
+
+}  // namespace
+
+TEST(app_builds_the_world_and_reports_the_physics_label) {
+    NullPlatform p;
+    App app(timer_factory(), p);
+    CHECK_EQ(app.physics_name(), std::string("CPU (test)"));
+    CHECK(app.world().gov != nullptr);
+    CHECK(app.world().gov->active);
+    CHECK(app.state() == App::State::Running);
+    CHECK(!app.paused());
+    CHECK(!app.quit_requested());
+    CHECK_EQ(app.ticks(), 0L);
+    CHECK(app.hud_visible());
+    CHECK(app.timer_remaining() > 2.9);
+    const App& capp = app;
+    CHECK(capp.world().n > 0);
+}
+
+TEST(app_timer_run_finishes_beeps_once_and_holds) {
+    NullPlatform p;
+    App app(timer_factory(), p);
+    REQUIRE(tick_until_finished(app));
+    CHECK_EQ(p.beeps, 1L);
+    CHECK(joined(app.hud_lines()).find("DONE") != std::string::npos);
+    for (int i = 0; i < 600; ++i) app.tick(1.0 / 60);  // default on_finish is "hold"
+    CHECK(app.state() == App::State::Finished);
+    CHECK(!app.quit_requested());
+    CHECK_EQ(p.beeps, 1L);
+    CHECK(app.finished_for() > 9.0);
+    CHECK(!app.world().gov->active);
+}
+
+TEST(app_finish_sound_can_be_disabled) {
+    NullPlatform p;
+    App app(timer_factory({"timer.finish_sound=false"}), p);
+    REQUIRE(tick_until_finished(app));
+    CHECK_EQ(p.beeps, 0L);
+}
+
+TEST(app_exit_on_finish_requests_quit) {
+    NullPlatform p;
+    App app(timer_factory({"timer.on_finish=\"exit\""}), p);
+    REQUIRE(tick_until_finished(app));
+    CHECK(!app.quit_requested());
+    for (int i = 0; i < 120 && !app.quit_requested(); ++i) app.tick(1.0 / 60);
+    CHECK(app.quit_requested());
+}
+
+TEST(app_flip_on_finish_turns_the_glass_and_restarts_the_timer) {
+    NullPlatform p;
+    App app(timer_factory({"timer.on_finish=\"flip\""}), p);
+    REQUIRE(tick_until_finished(app));
+    const double tilt0 = app.world().sim->tilt;
+    bool saw_flip = false;
+    for (int i = 0; i < 400 && !(saw_flip && app.state() == App::State::Running); ++i) {
+        app.tick(1.0 / 60);
+        if (app.state() == App::State::Flipping) saw_flip = true;
+    }
+    CHECK(saw_flip);
+    CHECK(app.state() == App::State::Running);
+    CHECK_NEAR(app.world().sim->tilt, tilt0 + kPi, 1e-9);
+    CHECK(app.world().gov->active);  // the timer started again after the turn
+    CHECK_EQ(p.beeps, 1L);
+    // and it keeps running: a second full cycle ends too
+    CHECK(tick_until_finished(app));
+    CHECK_EQ(p.beeps, 2L);
+}
+
+TEST(app_manual_flip_stops_the_governor_and_ignores_repeats) {
+    NullPlatform p;
+    App app(timer_factory(), p);
+    for (int i = 0; i < 90; ++i) app.tick(1.0 / 60);  // half way through the 3 s run
+    const int above_before = app.world().sim->counts().first;
+    REQUIRE(above_before > 0 && above_before < app.world().n);
+    app.flip();
+    CHECK(app.state() == App::State::Flipping);
+    CHECK(!app.world().gov->active);
+    CHECK_NEAR(app.world().sim->choke, 0.0, 0.0);
+    CHECK(joined(app.hud_lines()).find("FLIP") != std::string::npos);
+    const double tilt_before = app.world().sim->tilt;
+    app.flip();  // already turning: ignored
+    app.tick(0.1);
+    CHECK(app.world().sim->tilt > tilt_before);
+    CHECK(app.world().sim->tilt < kPi);
+    for (int i = 0; i < 60; ++i) app.tick(1.0 / 60);
+    CHECK(app.state() == App::State::Running);
+    CHECK_NEAR(app.world().sim->tilt, kPi, 1e-9);
+    CHECK(app.world().gov->active);
+    // the sand that had already run through is now on top: the new run is proportional to it
+    CHECK(app.world().gov->run_seconds < 3.0);
+    CHECK(app.world().gov->run_seconds > 0.3);
+}
+
+TEST(app_flipping_a_full_glass_leaves_nothing_to_time) {
+    NullPlatform p;
+    App app(timer_factory(), p);
+    app.flip();
+    for (int i = 0; i < 60; ++i) app.tick(1.0 / 60);
+    // all the sand is now in the lower bulb, so the timer has nothing left to measure
+    CHECK(app.state() == App::State::Finished);
+    CHECK_NEAR(app.world().sim->tilt, kPi, 1e-9);
+}
+
+TEST(app_flip_in_particle_mode_has_no_governor) {
+    NullPlatform p;
+    App app(particle_factory(), p);
+    app.flip();
+    CHECK(joined(app.hud_lines()).find("FLIP") != std::string::npos);
+    for (int i = 0; i < 120; ++i) app.tick(1.0 / 60);
+    CHECK(app.state() == App::State::Running);
+    CHECK(app.world().gov == nullptr);
+    CHECK_NEAR(app.timer_remaining(), 0.0, 0.0);
+}
+
+TEST(app_events_pause_hud_tilt_reset_fullscreen_quit) {
+    NullPlatform p;
+    App app(particle_factory(), p);
+    app.handle(Event::key_down(Key::Space));
+    CHECK(app.paused());
+    CHECK(joined(app.hud_lines()).find("PAUSED") != std::string::npos);
+    app.handle(Event::key_down(Key::Space));
+    CHECK(!app.paused());
+
+    app.handle(Event::key_down(Key::Hud));
+    CHECK(!app.hud_visible());
+    CHECK(app.hud_lines().empty());
+    app.handle(Event::key_down(Key::Hud));
+    CHECK(app.hud_visible());
+    CHECK(!app.hud_lines().empty());
+
+    const double t0 = app.world().sim->tilt;
+    app.handle(Event::key_down(Key::TiltLeft));
+    CHECK_NEAR(app.world().sim->tilt, t0 + 5 * kPi / 180, 1e-12);
+    app.handle(Event::key_down(Key::TiltRight));
+    app.handle(Event::key_down(Key::TiltRight));
+    CHECK_NEAR(app.world().sim->tilt, t0 - 5 * kPi / 180, 1e-12);
+
+    app.handle(Event::key_down(Key::Fullscreen));
+    CHECK_EQ(p.fullscreen_toggles, 1L);
+    for (Key k : {Key::Faster, Key::Slower, Key::None}) app.handle(Event::key_down(k));
+    CHECK(!app.quit_requested());
+
+    for (int i = 0; i < 30; ++i) app.tick(1.0 / 60);
+    CHECK(app.world().sim->time > 0.4);
+    app.handle(Event::key_down(Key::Reset));
+    CHECK_NEAR(app.world().sim->time, 0.0, 0.0);  // a brand new world
+
+    App a2(particle_factory(), p);
+    a2.handle(Event::key_down(Key::Escape));
+    CHECK(a2.quit_requested());
+    App a3(particle_factory(), p);
+    a3.handle(Event::quit());
+    CHECK(a3.quit_requested());
+}
+
+TEST(app_resize_events) {
+    NullPlatform p;
+    App app(particle_factory(), p);
+    Framebuffer fb;
+    app.render_software(fb);
+    CHECK_EQ(fb.w, 320);
+    CHECK_EQ(app.width(), 320);
+    app.handle(Event::resize(200, 240));
+    CHECK_EQ(app.width(), 200);
+    CHECK_EQ(app.height(), 240);
+    app.handle(Event::resize(0, 50));  // nonsense sizes are ignored
+    app.handle(Event::resize(50, -1));
+    CHECK_EQ(app.width(), 200);
+    app.render_software(fb);
+    CHECK_EQ(fb.w, 200);
+    CHECK_EQ(fb.h, 240);
+}
+
+TEST(app_hud_text) {
+    NullPlatform p;
+    App t(timer_factory({"timer.duration=\"1h2m3s\"", "timer.min_grains=60", "performance.max_particles=100"}), p);
+    std::string hud = joined(t.hud_lines());
+    CHECK(hud.find("1:02:03") != std::string::npos);  // hours shown only when needed
+    CHECK(hud.find("above 100  below 0") != std::string::npos);
+    CHECK(hud.find("CPU (test)") != std::string::npos);
+    CHECK(hud.find("Space pause") != std::string::npos);
+    App s(timer_factory({"timer.duration=\"59s\""}), p);
+    CHECK(joined(s.hud_lines()).find("00:59") != std::string::npos);
+    App g(particle_factory(), p);
+    CHECK(joined(g.hud_lines()).find("100 grains") != std::string::npos);
+}
+
+TEST(app_run_loop_presents_frames_and_stops_after_max_ticks) {
+    NullPlatform p;
+    AppOptions o;
+    o.max_ticks = 30;
+    App app(particle_factory({"window.title=\"Glass\""}), p, o);
+    CHECK_EQ(app.run(), 0);
+    CHECK_EQ(app.ticks(), 30L);
+    CHECK(p.presented > 20);
+    CHECK_EQ(p.title, std::string("Glass"));
+    CHECK_EQ(p.opened_with, std::string("auto"));
+    CHECK_EQ(p.last.w, 320);
+    CHECK(p.last.at(5, 5)[3] == 255);
+}
+
+TEST(app_run_reports_a_window_that_will_not_open) {
+    NullPlatform p;
+    p.fail_open = true;
+    App app(particle_factory(), p);
+    CHECK(app.error().empty());
+    CHECK_EQ(app.run(), 2);
+    CHECK_EQ(app.error(), std::string("cannot open the window: scripted open failure"));
+    CHECK_EQ(p.presented, 0L);
+}
+
+TEST(app_run_obeys_scripted_events) {
+    NullPlatform p;
+    p.at_poll(5, Event::key_down(Key::Space));   // pause: no more physics
+    p.at_poll(60, Event::resize(260, 300));
+    p.at_poll(80, Event::quit());
+    App app(particle_factory(), p);
+    CHECK_EQ(app.run(), 0);
+    CHECK(app.paused());
+    CHECK(app.ticks() < 10);
+    CHECK_EQ(app.width(), 260);
+    CHECK_EQ(p.last.w, 260);  // the resize reached the presented frame
+    CHECK(app.quit_requested());
+}
+
+TEST(app_run_drops_time_when_it_cannot_keep_up) {
+    NullPlatform p;
+    p.frame_seconds = 0.2;  // each frame wants 6 physics ticks, but the loop is limited to 4 and 0.1 s
+    AppOptions o;
+    o.max_ticks = 40;
+    App app(particle_factory(), p, o);
+    CHECK_EQ(app.run(), 0);
+    CHECK_EQ(app.ticks(), 40L);
+    CHECK(p.polls <= 12);  // about 4 ticks per frame
+}
+
+TEST(app_run_sleeps_to_the_frame_rate_when_vsync_is_off) {
+    NullPlatform p;
+    AppOptions o;
+    o.max_ticks = 20;
+    App app(particle_factory({"window.vsync=false", "window.fps=30"}), p, o);
+    p.frame_seconds = 0.001;
+    CHECK_EQ(app.run(), 0);
+    CHECK(p.slept > 0.1);
+}
+
+TEST(app_run_with_a_gpu_drawing_platform_uploads_layers_only_when_they_change) {
+    NullPlatform p;
+    p.gpu = true;
+    p.at_poll(40, Event::resize(280, 320));
+    AppOptions o;
+    o.max_ticks = 90;
+    o.render_mode = "on";
+    App app(particle_factory(), p, o);
+    CHECK_EQ(app.run(), 0);
+    CHECK_EQ(p.opened_with, std::string("on"));
+    CHECK(p.layer_frames > 60);
+    CHECK_EQ(p.presented, 0L);                // the software path was not used
+    CHECK_EQ(p.backdrop_uploads, 2L);         // first frame and the resize only
+    CHECK(p.overlay_uploads >= 2 && p.overlay_uploads < 20);  // HUD text changes a few times
+    CHECK(p.last_grain_verts > 0);
+    CHECK(p.last_shadow_verts > 0);
+}
+
+TEST(app_gpu_drawing_without_shadows_sends_no_shadow_vertices) {
+    NullPlatform p;
+    p.gpu = true;
+    AppOptions o;
+    o.max_ticks = 10;
+    App app(particle_factory({"appearance.shadows.enabled=false"}), p, o);
+    app.run();
+    CHECK_EQ(p.last_shadow_verts, static_cast<size_t>(0));
+    CHECK(p.last_grain_verts > 0);
+}
+
+TEST(app_hud_toggle_forces_an_overlay_refresh) {
+    NullPlatform p;
+    p.gpu = true;
+    p.at_poll(10, Event::key_down(Key::Hud));
+    AppOptions o;
+    o.max_ticks = 40;
+    App app(particle_factory(), p, o);
+    app.run();
+    CHECK(p.overlay_uploads >= 2);
+    CHECK(!app.hud_visible());
+}
