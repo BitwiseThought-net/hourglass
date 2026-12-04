@@ -6,9 +6,17 @@
 #include <filesystem>
 #include <system_error>
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #include <shellapi.h>
 #endif
@@ -114,9 +122,9 @@ std::string ensure_user_config(const std::string& user_dir, const std::string& s
     return ec ? "" : target.string();
 }
 
-std::string editor_command(const std::string& path) {
-    if (path.empty() || path.find('\'') != std::string::npos) return "";
-    return "xdg-open '" + path + "' >/dev/null 2>&1 &";
+std::vector<std::string> editor_argv(const std::string& path) {
+    if (path.empty()) return {};
+    return {"xdg-open", path[0] == '-' ? "./" + path : path};
 }
 
 bool open_in_editor(const std::string& path) {
@@ -125,9 +133,21 @@ bool open_in_editor(const std::string& path) {
     const HINSTANCE r = ShellExecuteA(nullptr, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     return reinterpret_cast<INT_PTR>(r) > 32;
 #else
-    const std::string cmd = editor_command(path);
-    if (cmd.empty()) return false;
-    return std::system(cmd.c_str()) == 0;  // coverage-exempt: starts a real program
+    const std::vector<std::string> argv = editor_argv(path);
+    if (argv.empty()) return false;
+    // Start the program directly (no shell, so the file name is never interpreted) and detach it.
+    const pid_t child = fork();  // coverage-exempt: starts a real program
+    if (child < 0) return false;  // coverage-exempt
+    if (child == 0) {  // coverage-exempt
+        if (fork() != 0) _exit(0);  // coverage-exempt: the grandchild is adopted by init, no zombie
+        const int null = open("/dev/null", O_RDWR);  // coverage-exempt
+        if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }  // coverage-exempt
+        execlp(argv[0].c_str(), argv[0].c_str(), argv[1].c_str(), static_cast<char*>(nullptr));  // coverage-exempt
+        _exit(127);  // coverage-exempt
+    }
+    int status = 0;  // coverage-exempt
+    waitpid(child, &status, 0);  // coverage-exempt
+    return true;  // coverage-exempt
 #endif
 }
 

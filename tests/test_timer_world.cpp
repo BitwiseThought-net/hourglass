@@ -260,13 +260,35 @@ TEST(world_neck_handling) {
     CHECK_NEAR(wide->geom->neck_width, 120.0, 0.0);
     CHECK(wide->notes.empty());
 
+    // A narrow neck that was asked for is kept; the automatic grains shrink to pass through it.
     auto narrow = fast_world({"mode=\"particles\"", "particles.count=150", "hourglass.neck_width=10"});
-    const double rmax = narrow->radius * 1.12;
-    CHECK_NEAR(narrow->geom->neck_width, 2.8 * 2 * rmax, 1e-9);
-    bool widened = false;
+    CHECK_NEAR(narrow->geom->neck_width, 10.0, 0.0);
+    CHECK_NEAR(narrow->radius, 10.0 / (2.8 * 2 * 1.12), 1e-9);
+    bool smaller = false;
     for (const auto& n : narrow->notes)
+        if (n.find("made smaller") != std::string::npos) smaller = true;
+    CHECK(smaller);
+
+    // Grains whose size was set by hand cannot shrink, so the neck is widened instead.
+    auto fixed = fast_world({"mode=\"particles\"", "particles.count=100", "particle.size=8", "hourglass.neck_width=10"});
+    CHECK_NEAR(fixed->geom->neck_width, 2.8 * 2 * 8 * 1.12, 1e-9);
+    bool widened = false;
+    for (const auto& n : fixed->notes)
         if (n.find("widened") != std::string::npos) widened = true;
     CHECK(widened);
+
+    // With allow_clogging the grains only keep 1.6 diameters of room: a thin single-file stream.
+    auto thin = fast_world({"mode=\"particles\"", "particles.count=150", "hourglass.neck_width=8",
+                            "hourglass.allow_clogging=true"});
+    CHECK_NEAR(thin->geom->neck_width, 8.0, 0.0);
+    CHECK_NEAR(thin->radius, 8.0 / (1.6 * 2 * 1.12), 1e-9);
+    for (int i = 0; i < 600; ++i) thin->sim->step(1.0 / 60);
+    CHECK(thin->sim->counts().second > 0);   // sand does get through
+    CHECK(thin->sim->counts().first > 0);    // slowly: most of it is still above
+
+    // A neck too narrow for even the smallest usable grains is widened as well.
+    auto tiny = fast_world({"mode=\"particles\"", "particles.count=150", "hourglass.neck_width=3"});
+    CHECK(tiny->geom->neck_width > 3.0);
 
     auto kept = fast_world({"mode=\"particles\"", "particles.count=150", "hourglass.neck_width=10",
                             "hourglass.allow_clogging=true"});

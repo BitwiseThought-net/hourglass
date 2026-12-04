@@ -22,7 +22,10 @@ void warn(const std::string& message) {
     }
 }
 
-double clampd(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
+double clampd(double v, double lo, double hi) {
+    // Written so that NaN gives `lo`: a NaN position must never reach an array index.
+    return v > lo ? (v < hi ? v : hi) : lo;
+}
 
 std::string fmt_num(double v) {
     char buf[64];

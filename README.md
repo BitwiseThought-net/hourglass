@@ -270,11 +270,11 @@ controller opens the neck wider to keep to the schedule.
 |---|---|---|
 | `height` | 1000 | Glass height |
 | `width` | 520 | Widest inner width of the bulbs |
-| `neck_width` | `"auto"` | Neck width in world units, or `"auto"` |
+| `neck_width` | `"auto"` | Neck width in world units, or `"auto"`. A number is kept exactly: with automatic grain size the grains shrink to pass through it (see `allow_clogging`) |
 | `neck_length` | 14 | Straight section of the neck |
 | `bulb_shape` | `"classic"` | `classic`, `conical` (uses `bulb_angle`), `bell`, `round`, `parabolic` |
 | `bulb_angle` | 42 | Conical only: wall angle from vertical in degrees |
-| `allow_clogging` | `false` | When false, the neck is never narrower than about 2.8 grain diameters |
+| `allow_clogging` | `false` | Room the automatic grains keep in a neck you set: false gives them 2.8 grain diameters (no jams), true only 1.6, so the sand falls as a thin single-file stream (try `neck_width` 5 to 10). Grains whose `size` you set by hand are never shrunk, so a neck too narrow for them is widened unless this is true |
 
 ### 5.6 `physics`
 

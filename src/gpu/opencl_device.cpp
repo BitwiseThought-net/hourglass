@@ -8,7 +8,9 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #define HG_CL_CALL __stdcall
 #else
@@ -78,7 +80,11 @@ struct Api {
 
 void* open_library(const std::string& path) {
 #if defined(_WIN32)
-    return reinterpret_cast<void*>(LoadLibraryA(path.empty() ? "OpenCL.dll" : path.c_str()));
+    // The system library only comes from System32; a bare name would also search the current folder
+    // and the program folder, where a planted OpenCL.dll could be picked up.
+    if (path.empty())
+        return reinterpret_cast<void*>(LoadLibraryExA("OpenCL.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
+    return reinterpret_cast<void*>(LoadLibraryA(path.c_str()));
 #else
     if (!path.empty()) return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     for (const char* name : {"libOpenCL.so.1", "libOpenCL.so"}) {

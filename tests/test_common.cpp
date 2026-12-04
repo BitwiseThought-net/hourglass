@@ -87,3 +87,10 @@ TEST(rng_normal_survives_a_zero_uniform) {
     }
     CHECK(seen.size() > 100);
 }
+
+TEST(common_clamp_maps_nan_to_the_lower_bound) {
+    CHECK_EQ(clampd(std::nan(""), 0.0, 5.0), 0.0);  // a NaN must never become an array index
+    CHECK_EQ(clampd(-1.0, 0.0, 5.0), 0.0);
+    CHECK_EQ(clampd(9.0, 0.0, 5.0), 5.0);
+    CHECK_EQ(clampd(2.5, 0.0, 5.0), 2.5);
+}

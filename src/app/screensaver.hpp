@@ -49,9 +49,9 @@ std::string find_saver_config();
 // Makes sure `user_dir`/config.json exists, copying `source` there when it does not.  Returns the
 // path (empty when it cannot be created).
 std::string ensure_user_config(const std::string& user_dir, const std::string& source);
-// The shell command that opens `path` in the default editor (Linux), or "" if the name is not
-// safe to pass to a shell.
-std::string editor_command(const std::string& path);
+// The program and arguments that open `path` in the default editor (Linux): never a shell line.
+// Empty when `path` is empty.  A leading "-" is shielded so it cannot be read as an option.
+std::vector<std::string> editor_argv(const std::string& path);
 // Opens a file in the system's default editor.  Returns false when that is not possible.
 // Does nothing (and returns true) when HOURGLASS_NO_EDITOR is set, which the tests use.
 bool open_in_editor(const std::string& path);

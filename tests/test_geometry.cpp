@@ -204,3 +204,18 @@ TEST(geometry_lattice_skips_rows_that_are_too_narrow) {
     CHECK(g.lattice_upper(40).empty());
     CHECK(!g.lattice_upper(2).empty());
 }
+
+TEST(geometry_sample_with_nan_position_stays_in_bounds) {
+    Geometry g(1000, 520, 100, 14, BulbShape::Classic, 42, 5.0);
+    g.build_sdf();
+    const SdfSample s = g.sample(std::nan(""), std::nan(""));
+    CHECK(std::isfinite(s.d));
+}
+
+TEST(geometry_huge_glass_with_tiny_cells_gets_a_bounded_grid) {
+    Geometry g(1000, 520, 100, 14, BulbShape::Classic, 42, 2.0);
+    g.set_max_cells(20000);  // the real limit is 16 million; a small one keeps the test fast
+    g.build_sdf();
+    CHECK(static_cast<double>(g.field_nx()) * g.field_ny() <= 20000 * 1.1);
+    CHECK(g.res() > 2.0);
+}
