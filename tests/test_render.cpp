@@ -200,6 +200,9 @@ TEST(view_transforms_are_inverse) {
     CHECK(a.to_pixel(0, 100).y < a.to_pixel(0, -100).y);
     // a taller window gives a bigger glass
     CHECK(make_view(400, 900, g, c, 0).scale > make_view(400, 500, g, c, 0).scale);
+    // A fixed fit angle keeps the zoom constant while the glass rotates (no zoom during a flip).
+    for (double angle : {0.4, 1.0, 1.57, 3.0})
+        CHECK_NEAR(make_view(400, 500, g, c, angle, 0).scale, make_view(400, 500, g, c, 0).scale, 1e-12);
     // the glass fits the window at any angle
     for (double angle : {0.0, kPi / 2, 1.0}) {
         View v = make_view(300, 300, g, c, angle);

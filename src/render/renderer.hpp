@@ -6,6 +6,8 @@
 // The same layers can be drawn in software into a Framebuffer or, on the GPU path,
 // as sprite quads (build_grain_batch) on top of cached backdrop/overlay textures.
 #pragma once
+
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -29,7 +31,9 @@ struct View {
 };
 
 // Fits the (possibly rotated) glass into a w x h window.
-View make_view(int w, int h, const Geometry& geom, const Config& cfg, double angle);
+// fit_angle (default: angle) sets the zoom; pass a fixed value to keep the scale constant while rotating.
+View make_view(int w, int h, const Geometry& geom, const Config& cfg, double angle,
+               double fit_angle = std::nan(""));
 
 struct GrainVertex {
     float x, y, u, v;

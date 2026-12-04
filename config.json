@@ -1,6 +1,6 @@
 {
   "_comment": "Hourglass configuration. \"active\" picks which section below runs (override with --profile NAME). The \"display\" section is shared by every section; a section may carry its own \"display\" to override it. Every setting is optional.",
-  "active": "default_loop",
+  "active": "timer_1min",
   "screensaver": "screensaver_loop",
   "_screensaver_comment": "Section the screensaver runs (it ignores \"active\"). Remove this key to use \"active\".",
   "display": {

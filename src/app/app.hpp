@@ -38,6 +38,7 @@ public:
     // ---- pieces exposed for tests and headless use ----
     void tick(double dt);
     void flip();
+    double fit_angle() const;
     void reset();
     void handle(const Event& e);
     std::vector<HudLine> hud_lines() const;

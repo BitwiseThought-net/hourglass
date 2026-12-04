@@ -39,6 +39,11 @@ double App::timer_remaining() const {
 
 void App::reset() { build_world(); }
 
+// Zoom reference: constant for the whole flip (a half turn fits the same as its start).
+double App::fit_angle() const {
+    return state_ == State::Flipping ? flip_from_ : world_->sim->tilt;
+}
+
 void App::flip() {
     if (state_ == State::Flipping) return;
     if (world_->gov) world_->gov->stop_run();  // sand flows freely while the glass turns
@@ -178,12 +183,12 @@ void App::render_software(Framebuffer& out) {
         h_ = world_->cfg.display.height;
     }
     if (out.w != w_ || out.h != h_) out.resize(w_, h_);
-    renderer_->draw_frame(out, make_view(w_, h_, *world_->geom, world_->cfg, world_->sim->tilt),
+    renderer_->draw_frame(out, make_view(w_, h_, *world_->geom, world_->cfg, world_->sim->tilt, fit_angle()),
                           *world_->sim, hud_lines());
 }
 
 void App::draw_and_present() {
-    const View view = make_view(w_, h_, *world_->geom, world_->cfg, world_->sim->tilt);
+    const View view = make_view(w_, h_, *world_->geom, world_->cfg, world_->sim->tilt, fit_angle());
     // The text is rebuilt at about 10 Hz (the grain counts change every frame while sand falls, and
     // every change costs an overlay redraw and upload); a key press forces an immediate refresh.
     if (cached_hud_ == "\x01" || ticks_ - hud_tick_ >= 6 || ticks_ < hud_tick_) {

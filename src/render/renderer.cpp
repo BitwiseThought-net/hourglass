@@ -19,12 +19,14 @@ Vec2 View::to_world(double px, double py) const {
     return {xr * c + yr * s, -xr * s + yr * c};
 }
 
-View make_view(int w, int h, const Geometry& geom, const Config& cfg, double angle) {
+View make_view(int w, int h, const Geometry& geom, const Config& cfg, double angle,
+              double fit_angle) {
+    if (std::isnan(fit_angle)) fit_angle = angle;  // scale follows the angle unless told otherwise
     const double ow = cfg.appearance.outline_width;
     const double hw = geom.wm + ow + 12.0;
     const double hh = geom.H / 2 + cfg.appearance.cap_height + 2.0;
-    const double ex = std::fabs(std::cos(angle)) * hw + std::fabs(std::sin(angle)) * hh;
-    const double ey = std::fabs(std::sin(angle)) * hw + std::fabs(std::cos(angle)) * hh;
+    const double ex = std::fabs(std::cos(fit_angle)) * hw + std::fabs(std::sin(fit_angle)) * hh;
+    const double ey = std::fabs(std::sin(fit_angle)) * hw + std::fabs(std::cos(fit_angle)) * hh;
     const double margin = 0.05 * std::min(w, h);
     View v;
     v.w = w;
