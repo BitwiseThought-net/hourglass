@@ -34,9 +34,14 @@ struct EnvGuard {
     std::string name, saved;
     bool had = false;
 };
+// Removing never throws: a leftover temp folder must not fail a test.
+void cleanup(const std::string& path) {
+    std::error_code ec;
+    fs::remove_all(path, ec);
+}
 std::string temp_dir(const std::string& name) {
     const fs::path p = fs::temp_directory_path() / ("hg_saver_" + name);
-    fs::remove_all(p);
+    cleanup(p.string());
     fs::create_directories(p);
     return p.string();
 }
@@ -94,7 +99,7 @@ TEST(saver_config_candidates_and_lookup) {
     CHECK_EQ(first_existing({"", dir + "/missing.json", a, b}), b);
     CHECK_EQ(first_existing({}), std::string());
     CHECK_EQ(first_existing({dir}), std::string());  // a directory is not a config file
-    fs::remove_all(dir);
+    cleanup(dir);
 }
 
 TEST(saver_find_config_honours_the_environment_first) {
@@ -109,7 +114,7 @@ TEST(saver_find_config_honours_the_environment_first) {
         const std::string found = find_saver_config();
         CHECK(found != dir + "/none.json");  // falls through to the later candidates
     }
-    fs::remove_all(dir);
+    cleanup(dir);
 }
 
 TEST(saver_user_config_dir_and_executable_dir) {
@@ -141,16 +146,20 @@ TEST(saver_ensure_user_config_copies_once) {
     CHECK(fs::exists(made));
     write(made, "{\"mode\": \"timer\"}");                       // the user edits it
     CHECK_EQ(ensure_user_config(target, dir + "/source.json"), made);  // never overwritten
-    std::ifstream in(made);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    CHECK(ss.str().find("timer") != std::string::npos);
+    std::string text;
+    {
+        std::ifstream in(made);  // closed before the folder is removed (Windows locks open files)
+        std::stringstream ss;
+        ss << in.rdbuf();
+        text = ss.str();
+    }
+    CHECK(text.find("timer") != std::string::npos);
     CHECK_EQ(ensure_user_config("", dir + "/source.json"), std::string());
     CHECK_EQ(ensure_user_config(dir + "/other", ""), std::string());
     CHECK_EQ(ensure_user_config(dir + "/other", dir + "/missing.json"), std::string());
     write(dir + "/blocker", "x");  // a file where a folder is needed
     CHECK_EQ(ensure_user_config(dir + "/blocker/sub", dir + "/source.json"), std::string());
-    fs::remove_all(dir);
+    cleanup(dir);
 }
 
 TEST(saver_editor_command_and_opt_out) {
@@ -305,7 +314,7 @@ TEST(saver_cli_runs_the_screensaver_section_of_the_found_config) {
     p3.at_poll(90, Event::mouse_button());
     r = run(fast({"-c", dir + "/flat.json", "--screensaver"}), &p3);
     CHECK(r.out.find("grains          : 55") != std::string::npos);
-    fs::remove_all(dir);
+    cleanup(dir);
 }
 
 TEST(saver_cli_embedded_window_from_xscreensaver) {
@@ -320,7 +329,7 @@ TEST(saver_cli_embedded_window_from_xscreensaver) {
     CHECK(!p.opened_cfg.fullscreen);
     REQUIRE(std::getenv("SDL_VIDEO_X11_WINDOWID") != nullptr);
     CHECK_EQ(std::string(std::getenv("SDL_VIDEO_X11_WINDOWID")), std::string("0x1234"));
-    fs::remove_all(dir);
+    cleanup(dir);
 }
 
 TEST(saver_cli_preview_does_nothing_and_swallows_the_window_handle) {
@@ -355,7 +364,7 @@ TEST(saver_cli_configure_creates_and_reports_the_user_config) {
     fs::current_path(old);
     CHECK_EQ(r.code, 1);
     CHECK(r.err.find("no config.json found") != std::string::npos);
-    fs::remove_all(dir);
+    cleanup(dir);
 }
 
 TEST(saver_cli_ticks_bound_a_windowed_run) {
@@ -371,5 +380,5 @@ TEST(saver_cli_ticks_bound_a_windowed_run) {
     r = run(fast({"-c", dir + "/cfg.json", "--ticks", "30"}), &p2);  // plain window mode too
     CHECK_EQ(r.code, 0);
     CHECK(p2.cursor_visible);
-    fs::remove_all(dir);
+    cleanup(dir);
 }
