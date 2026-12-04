@@ -95,6 +95,12 @@ void Geometry::build_sdf() {
     fx0_ = -wm - pad;
     fy0_ = -H / 2 - pad;
     const double x1 = wm + pad, y1 = H / 2 + pad;
+    // A huge glass with a tiny cell size would need gigabytes; coarsen the grid instead.
+    const double cells = ((x1 - fx0_) / res_ + 2) * ((y1 - fy0_) / res_ + 2);
+    if (cells > max_cells_) {
+        res_ *= std::sqrt(cells / max_cells_) * 1.01;
+        warn("the collision grid would be too large; sdf_resolution raised to " + fmt_num(res_));
+    }
     nx_ = static_cast<int>(std::ceil((x1 - fx0_) / res_)) + 1;
     ny_ = static_cast<int>(std::ceil((y1 - fy0_) / res_)) + 1;
 

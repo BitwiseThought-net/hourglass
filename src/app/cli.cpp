@@ -1,5 +1,6 @@
 #include "cli.hpp"
 
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -74,8 +75,10 @@ bool take_value(const std::vector<std::string>& args, size_t& i, const std::stri
 
 long parse_long(const std::string& text, const std::string& name) {
     char* end = nullptr;
+    errno = 0;
     const long v = std::strtol(text.c_str(), &end, 10);
-    if (text.empty() || *end != '\0' || v < 0) throw ConfigError(name + " needs a whole number, got '" + text + "'");
+    if (text.empty() || *end != '\0' || v < 0 || errno == ERANGE || v > 1000000000L)
+        throw ConfigError(name + " needs a whole number from 0 to 1000000000, got '" + text + "'");
     return v;
 }
 

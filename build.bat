@@ -63,7 +63,9 @@ if not exist "%VCPKG%\vcpkg.exe" (
 if errorlevel 1 exit /b 1
 
 rem ---- build (the Visual Studio generator finds the compiler by itself)
-cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="%VCPKG%/scripts/buildsystems/vcpkg.cmake" -DHOURGLASS_WITH_SDL=ON
+set "TOOLCHAIN=-DCMAKE_TOOLCHAIN_FILE=%VCPKG%/scripts/buildsystems/vcpkg.cmake"
+if exist build\CMakeCache.txt set "TOOLCHAIN="
+cmake -S . -B build -A x64 %TOOLCHAIN% -DHOURGLASS_WITH_SDL=ON
 if errorlevel 1 exit /b 1
 cmake --build build --config Release --parallel
 if errorlevel 1 exit /b 1

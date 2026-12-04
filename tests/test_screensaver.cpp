@@ -163,16 +163,19 @@ TEST(saver_ensure_user_config_copies_once) {
 }
 
 TEST(saver_editor_command_and_opt_out) {
-    CHECK_EQ(editor_command("/a b/c.json"), std::string("xdg-open '/a b/c.json' >/dev/null 2>&1 &"));
-    CHECK_EQ(editor_command(""), std::string());
-    CHECK_EQ(editor_command("/it's/c.json"), std::string());
+    const auto a = editor_argv("/a b/it's; rm -rf x/c.json");
+    REQUIRE(a.size() == 2);
+    CHECK_EQ(a[0], std::string("xdg-open"));
+    CHECK_EQ(a[1], std::string("/a b/it's; rm -rf x/c.json"));  // passed as one argument, never parsed
+    CHECK_EQ(editor_argv("-evil.json")[1], std::string("./-evil.json"));
+    CHECK(editor_argv("").empty());
     {
         EnvGuard g("HOURGLASS_NO_EDITOR", "1");
         CHECK(open_in_editor("/anything"));
     }
 #if !defined(_WIN32)
     EnvGuard g("HOURGLASS_NO_EDITOR", nullptr);
-    CHECK(!open_in_editor("/it's/unsafe.json"));  // refused before any program is started
+    CHECK(!open_in_editor(""));  // nothing to open: no program is started
 #endif
 }
 

@@ -81,7 +81,7 @@ std::unique_ptr<World> build_world(const Config& cfg, const BuildOptions& opts) 
     double radius;
     if (p.size_auto) radius = geom.radius_for_count(n_req, p.fill_fraction, p.size_variation);
     else radius = p.size;
-    const double rmax = radius * (1 + p.size_variation);
+    double rmax = radius * (1 + p.size_variation);
 
     double neck;
     if (h.neck_auto) {
@@ -89,6 +89,21 @@ std::unique_ptr<World> build_world(const Config& cfg, const BuildOptions& opts) 
         neck = auto_neck_width(radius, n_req, horizon, gravity, geom.wm);
     } else {
         neck = h.neck_width;
+    }
+    // A neck that was asked for is kept.  Automatic grains shrink to pass through it: with
+    // allow_clogging false they get about 2.8 diameters of room, with it true only 1.6, so the
+    // sand falls as a single-file stream.
+    if (!h.neck_auto && p.size_auto) {
+        const double room = h.allow_clogging ? 1.6 : 2.8;  // neck width in grain diameters
+        if (neck < room * 2 * rmax) {
+            const double fit = neck / (room * 2 * (1 + p.size_variation));
+            if (fit >= 1.0) {
+                w->notes.push_back("grains made smaller (radius " + fmt("%.2f", radius) + " to " +
+                                   fmt("%.2f", fit) + ") so they pass your neck_width of " + fmt("%.1f", neck));
+                radius = fit;
+                rmax = radius * (1 + p.size_variation);
+            }
+        }
     }
     const double min_neck = 2.8 * 2 * rmax;
     if (!h.allow_clogging && neck < min_neck) {

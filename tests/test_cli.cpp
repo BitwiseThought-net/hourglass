@@ -261,3 +261,9 @@ TEST(cli_profile_options_need_a_file_and_a_value) {
     CHECK(r.out.empty());
     std::remove(path.c_str());
 }
+
+TEST(cli_rejects_overflowing_numbers) {
+    CHECK_EQ(cli({"--ticks", "99999999999999999999"}).code, 1);
+    CHECK_EQ(cli({"--seconds", "2000000000"}).code, 1);
+    CHECK_EQ(cli({"--particles", "-5"}).code, 1);
+}

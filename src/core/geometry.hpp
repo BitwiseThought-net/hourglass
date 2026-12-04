@@ -44,6 +44,8 @@ public:
     double field_x0() const { return fx0_; }
     double field_y0() const { return fy0_; }
     double res() const { return res_; }
+    // Upper limit for the collision grid; a finer request is coarsened (tests lower it).
+    void set_max_cells(double cells) { max_cells_ = cells; }
 
     double H = 0, wm = 0, neck_length = 0, neck_width = 0, wn = 0, hb = 0, y_neck = 0;
     BulbShape shape = BulbShape::Classic;
@@ -54,6 +56,7 @@ public:
 private:
     void build_polygon();
     double res_;
+    double max_cells_ = 16e6;
     int samples_;
     bool ready_ = false;
     std::vector<float> field_;
