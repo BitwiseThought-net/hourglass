@@ -7,7 +7,7 @@
 cd "$(dirname "$0")"
 if [ ! -x build/hourglass ]; then
   echo "Not built yet; running build.sh first."
-  ./build.sh --no-tests || exit $?
+  bash ./build.sh --no-tests || exit $?
 fi
 cfg="config.json"; profile=()
 if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then

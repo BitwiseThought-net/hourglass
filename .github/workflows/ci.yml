@@ -139,7 +139,7 @@ jobs:
         shell: bash   # pipefail: the --fail-under exit code must not be hidden by 'tee'
         run: |
           mkdir -p coverage
-          scripts/coverage.sh --missing --fail-under 95 --json coverage/summary.json 2>&1 | tee coverage/summary.txt
+          bash scripts/coverage.sh --missing --fail-under 95 --json coverage/summary.json 2>&1 | tee coverage/summary.txt
       - name: Job summary
         if: always()
         run: |

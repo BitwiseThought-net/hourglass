@@ -47,6 +47,10 @@ missing and then build the program and run the tests. Run them from the project 
 ./build.sh
 ```
 
+If you cloned from a system that does not keep the executable bit (for example on Windows), run
+`chmod +x *.sh scripts/*.sh tests/scripts/*.sh` once, or start the scripts with `bash`, as in
+`bash build.sh`.
+
 It asks for your sudo password once, installs `build-essential`, `cmake`, `pkg-config`,
 `libsdl2-dev` and the OpenCL loader (`ocl-icd-libopencl1`) if they are missing, configures a
 Release build in `build/`, compiles it and runs the tests. Options: `--no-tests`, and
