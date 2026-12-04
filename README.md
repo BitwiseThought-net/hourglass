@@ -32,50 +32,47 @@ runs with or without a GPU.
 
 ## 2. Building
 
+`build.sh` (Ubuntu/Debian) and `build.bat` (Windows) install every prerequisite that is
+missing and then build the program and run the tests. Run them from the project folder.
+
 ### Ubuntu Linux
 
 ```bash
-sudo apt update
-sudo apt install build-essential cmake libsdl2-dev
-./scripts/build.sh
+./build.sh
 ```
 
-`scripts/build.sh` configures a Release build in `build/`, compiles it and runs the tests.
-The same by hand:
+It asks for your sudo password once, installs `build-essential`, `cmake`, `pkg-config`,
+`libsdl2-dev` and the OpenCL loader (`ocl-icd-libopencl1`) if they are missing, configures a
+Release build in `build/`, compiles it and runs the tests. Options: `--no-tests`, and
+`--no-install` to build without touching the system.
+
+For GPU use also install your vendor's OpenCL driver (NVIDIA proprietary driver,
+`mesa-opencl-icd` or `rocm-opencl-runtime` for AMD, `intel-opencl-icd` for Intel) and check
+it with `./build/hourglass --list-gpus`.
+
+### Windows (Command Prompt)
+
+```bat
+build.bat
+```
+
+It uses `winget` (included with Windows 10/11) to install Git, CMake and Visual Studio Build
+Tools with the C++ workload if they are missing (the Build Tools are several GB and Windows
+may ask for permission), then fetches SDL2 through vcpkg into `.vcpkg\`, builds a Release
+build in `build\` and runs the tests. If a tool was installed during the run and the script
+cannot find it afterwards, open a new Command Prompt and run `build.bat` again. Pass `notests`
+to skip the tests.
+
+The executable is `build\Release\hourglass.exe`, with `SDL2.dll` beside it. GPU drivers from
+NVIDIA, AMD and Intel already include `OpenCL.dll`.
+
+### By hand
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ./build/hourglass_tests
 ```
-
-If CMake prints `SDL2 not found, building WITHOUT a window`, install `libsdl2-dev` and
-re-run CMake. Use `-DHOURGLASS_WITH_SDL=ON` to make a missing SDL2 an error.
-
-For GPU use, install your vendor's driver (NVIDIA proprietary driver, `mesa-opencl-icd` or
-`rocm-opencl-runtime` for AMD, `intel-opencl-icd` for Intel) and check it with
-`clinfo` or `./build/hourglass --list-gpus`.
-
-### Windows (Command Prompt)
-
-1. Install Visual Studio 2022 (or Build Tools) with the "Desktop development with C++"
-   workload. CMake is included, or install it from <https://cmake.org>.
-2. Install SDL2 with vcpkg (one time):
-
-```bat
-git clone https://github.com/microsoft/vcpkg C:\vcpkg
-C:\vcpkg\bootstrap-vcpkg.bat
-C:\vcpkg\vcpkg install sdl2:x64-windows
-```
-
-3. Build from a "x64 Native Tools Command Prompt" in the project folder:
-
-```bat
-scripts\build.bat -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
-```
-
-The executable is `build\Release\hourglass.exe`; `SDL2.dll` is copied next to it. GPU drivers
-from NVIDIA, AMD and Intel already include `OpenCL.dll`.
 
 ### CMake options
 
@@ -88,18 +85,25 @@ from NVIDIA, AMD and Intel already include `OpenCL.dll`.
 ## 3. Running
 
 ```bash
-./build/hourglass configs/timer_1min.json        # Linux
-build\Release\hourglass.exe configs\timer_1min.json   # Windows
+./run.sh                 # Linux: the section of config.json named by "active"
+./run.sh wet_sand        # another section of config.json
+./run.sh other.json      # another config file
+run.bat                  # Windows, same arguments
 ```
 
-or `scripts/run.sh [config]` and `scripts\run.bat [config]`. Without a config file the
-defaults are used (a one minute timer).
+`run.sh` and `run.bat` build first if needed, then start `build/hourglass` (or
+`build\Release\hourglass.exe`) with `config.json`. Any further arguments are passed on, for
+example `./run.sh wet_sand --gpu off`. You can also call the program directly:
+`./build/hourglass -c config.json -p wet_sand`. Without `-c` the built-in defaults are used
+(a one minute timer).
 
 Command line options (all optional, they override the file):
 
 | Option | Meaning |
 |---|---|
 | `-c, --config FILE` | JSON configuration (a bare `FILE` argument works too) |
+| `-p, --profile NAME` | Section of a combined config file to run (default: the file's `"active"`) |
+| `--list-profiles` | List the sections of the config file (the active one is marked `*`), then exit |
 | `-s, --set KEY=VALUE` | Override one setting, e.g. `--set physics.moisture=0.4` (repeatable) |
 | `--mode MODE` | `timer` or `particles` |
 | `--duration TEXT` | Timer length: `90s`, `5m`, `1h30m`, `01:30:00` |
@@ -120,9 +124,10 @@ Examples:
 hourglass --duration 3m
 hourglass --until "2030-12-31 23:59:00"
 hourglass --mode particles --particles 4000 --set physics.tilt=15
-hourglass configs/wet_sand.json --seed 1
-hourglass configs/timer_1min.json --check
-hourglass --headless --seconds 20 --screenshot shot.png configs/particles_demo.json
+hourglass -c config.json -p wet_sand --seed 1
+hourglass -c config.json -p timer_1min --check
+hourglass -c config.json -p particles_demo --headless --seconds 20 --screenshot shot.png
+hourglass -c config.json --set display.fullscreen=true --set display.hud_displayed=true
 ```
 
 Exit codes: 0 success, 1 configuration error, 2 any other error (for example no display).
@@ -135,7 +140,7 @@ Exit codes: 0 success, 1 configuration error, 2 any other error (for example no 
 | `F` | Flip the hourglass (animated). In timer mode the run restarts with the time still in the upper bulb |
 | `R` | Reset and start again |
 | `Left` / `Right` | Tilt the glass 5 degrees either way |
-| `H` | Show or hide the on-screen text |
+| `H` | Show or hide the on-screen text (hidden by default, see `display.hud_displayed`) |
 | `F11` | Fullscreen |
 | `Esc` or `Q` | Quit |
 
@@ -157,19 +162,37 @@ and the simulation continues on the CPU. The startup text and the on-screen disp
 one is running. GPU results are statistically the same as the CPU but not identical
 bit for bit, because floating point work order differs.
 
-`configs/gpu_large_pile.json` is a 5000 grain example. Compare speeds with:
+The `gpu_large_pile` section of `config.json` is a 5000 grain example. Compare speeds with:
 
 ```bash
-hourglass configs/gpu_large_pile.json --gpu off --bench 600
-hourglass configs/gpu_large_pile.json --gpu on  --bench 600
+hourglass -c config.json -p gpu_large_pile --gpu off --bench 600
+hourglass -c config.json -p gpu_large_pile --gpu on  --bench 600
 ```
 
 ## 5. Configuration
 
-A config file is a JSON object. **Every setting is optional**; anything left out uses its
-default. Run `hourglass --print-config` to see every setting with its default, or start from
-`configs/reference_all_options.json`.
+All settings live in **`config.json`** at the project root. It is a *combined* file: every
+top-level object is a named section ("profile") holding one complete setup, and two special
+keys sit beside them:
 
+```json
+{
+  "active": "timer_1min",
+  "display": { "fullscreen": false, "hud_displayed": false, "auto_flip": false },
+  "timer_1min":  { "mode": "timer", "timer": { "minutes": 1 } },
+  "wet_sand":    { "mode": "particles", "physics": { "moisture": 0.6 } }
+}
+```
+
+* `"active"` names the section that runs. Override it with `--profile NAME`
+  (or `./run.sh NAME`). `--list-profiles` shows what is in the file.
+* `"display"` holds the window and GUI settings shared by every section (section 5.9). A
+  section can carry its own `"display"` object to override individual values.
+* Each section has the layout described below. **Every setting is optional**; anything left
+  out uses its default. The section `reference_all_options` lists every setting with its
+  default, and `hourglass --print-config` prints the effective settings of the chosen section.
+* A single-setup file with no `"active"` key (just `{ "mode": ..., "timer": ... }`) also
+  works with `-c FILE`.
 * Keys that start with `_` (such as `"_comment"`) are ignored, and `//` or `/* */` comments
   are tolerated.
 * Unknown keys print a warning (this catches typos). Out of range numbers are clamped with a
@@ -201,8 +224,7 @@ The duration comes from the first of these that is set: `until`, then `duration`
 | `time_scale` | 1 | Run the timer clock this many times faster (60 = an hour in a minute) |
 | `grains_per_second` | 10 | Grain count = duration x this, limited by `min_grains` and `performance.max_particles` |
 | `min_grains` | 60 | Fewest grains for very short timers |
-| `on_finish` | `"hold"` | `hold`, `flip` (flip and restart after `restart_delay`), or `exit` |
-| `restart_delay` | 3 | Seconds before the automatic flip |
+| `on_finish` | `"hold"` | `hold` (stay on the finished glass) or `exit` (quit after 1.5 s). To flip automatically use `display.auto_flip` |
 | `finish_sound` | `true` | Beep when time is up |
 | `flip_duration` | 1.5 | Seconds the flip animation takes |
 
@@ -289,33 +311,44 @@ controller opens the neck wider to keep to the schedule.
 | `shadows.offset`, `shadows.blur` | `[18, 22]`, 8 | Offset and softness in pixels |
 | `shadows.particle_shadows` | `true` | Each grain casts a small shadow |
 
-### 5.9 `window`
+### 5.9 `display` (window and GUI)
 
-`width`, `height` (800 x 900), `title`, `fullscreen`, `resizable`, `fps` (60), `vsync`,
-`show_hud`, `hud_color` (null picks light or dark text to contrast with the background).
+| Setting | Default | Description |
+|---|---|---|
+| `fullscreen` | `false` | Start in fullscreen (`F11` toggles) |
+| `hud_displayed` | `false` | Show the on-screen text (time left or grain counts, GPU/CPU, fps). `H` toggles |
+| `hud_color` | `null` | Text color; null picks light or dark text to contrast with the background |
+| `auto_flip` | `false` | Flip the glass by itself once all the sand has run out. Works in both modes: in timer mode when the timer finishes, in particle mode when the upper bulb is empty |
+| `auto_flip_pause_seconds` | 3 | Wait this long after the sand has run out before flipping |
+| `auto_flip_pause_milliseconds` | 0 | Added to the seconds above (`2` s and `250` ms wait 2.25 s) |
+| `width`, `height` | 800, 900 | Window size in pixels |
+| `title` | `"Hourglass"` | Window title |
+| `resizable` | `true` | Allow resizing the window |
+| `fps` | 60 | Frame rate limit |
+| `vsync` | `true` | Request vertical sync where supported |
 
 ### 5.10 `gpu`
 
 See section 4.
 
-## 6. Sample configs (`configs/`)
+## 6. Sections in `config.json`
 
-| File | Shows |
+| Section | Shows |
 |---|---|
-| `timer_1min.json` | One minute timer |
-| `timer_90min_preview.json` | 1 h 30 m timer previewed at 90x speed |
-| `timer_until.json` | Timer to a date and time (**edit the date, it must be in the future**) |
-| `timer_loop.json` | 20 s timer that beeps, flips and repeats |
-| `particles_demo.json` | 1500 grains, defaults |
-| `particles_big_grains.json` | Few large bouncy grains |
-| `wet_sand.json` | Moisture and clumping |
-| `static_electricity.json` | Charged grains |
-| `moon_vacuum.json` | Low gravity, no air |
-| `syrup.json` | High viscosity medium |
-| `shaken.json` | Vibration and tilt |
-| `conical_light_theme.json` | Conical bulbs, light colors, no shadows |
-| `gpu_large_pile.json` | 5000 grains, GPU physics when available |
-| `reference_all_options.json` | Every option with its default |
+| `timer_1min` | One minute timer (the default `"active"`) |
+| `timer_90min_preview` | 1 h 30 m timer previewed at 90x speed |
+| `timer_until` | Timer to a date and time (**edit the date, it must be in the future**) |
+| `timer_loop` | 20 s timer that beeps, flips itself after 2 s and repeats (`display.auto_flip`) |
+| `particles_demo` | 1500 grains, defaults |
+| `particles_big_grains` | Few large bouncy grains |
+| `wet_sand` | Moisture and clumping |
+| `static_electricity` | Charged grains |
+| `moon_vacuum` | Low gravity, no air |
+| `syrup` | High viscosity medium |
+| `shaken` | Vibration and tilt |
+| `conical_light_theme` | Conical bulbs, light colors, no shadows |
+| `gpu_large_pile` | 5000 grains, GPU physics when available |
+| `reference_all_options` | Every option with its default |
 
 ## 7. Testing
 

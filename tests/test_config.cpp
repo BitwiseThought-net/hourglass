@@ -38,22 +38,22 @@ TEST(config_defaults_are_sane) {
     CHECK(c.appearance.shadows.enabled);
     CHECK_NEAR(c.appearance.shadows.offset_x, 18.0, 0.0);
     CHECK_NEAR(c.appearance.shadows.offset_y, 22.0, 0.0);
-    CHECK_EQ(c.window.width, 800);
-    CHECK_EQ(c.window.title, std::string("Hourglass"));
+    CHECK_EQ(c.display.width, 800);
+    CHECK_EQ(c.display.title, std::string("Hourglass"));
     CHECK(c.merged.is_object());
 }
 
 TEST(config_user_values_override_defaults) {
     Config c = cfg_from(
         "{\"mode\": \"Particles\", \"particles\": {\"count\": 321}, \"physics\": {\"gravity\": 0.5,"
-        " \"vibration\": {\"axis\": \"Vertical\", \"amplitude\": 0.3}}, \"window\": {\"title\": \"X\"},"
+        " \"vibration\": {\"axis\": \"Vertical\", \"amplitude\": 0.3}}, \"display\": {\"title\": \"X\"},"
         " \"appearance\": {\"shadows\": {\"offset\": [3, 4]}}}");
     CHECK_EQ(c.mode, std::string("particles"));
     CHECK_EQ(c.particle_count, 321);
     CHECK_NEAR(c.physics.gravity, 0.5, 0.0);
     CHECK_EQ(c.physics.vibration.axis, std::string("vertical"));
     CHECK_NEAR(c.physics.vibration.amplitude, 0.3, 0.0);
-    CHECK_EQ(c.window.title, std::string("X"));
+    CHECK_EQ(c.display.title, std::string("X"));
     CHECK_NEAR(c.appearance.shadows.offset_x, 3.0, 0.0);
     CHECK_NEAR(c.appearance.shadows.offset_y, 4.0, 0.0);
 }
@@ -73,7 +73,7 @@ TEST(config_type_errors) {
     CHECK_THROWS_MSG(cfg_from("{\"timer\": 5}"), ConfigError, "'timer' must be an object");
     CHECK_THROWS_MSG(cfg_from("{\"physics\": {\"gravity\": \"high\"}}"), ConfigError, "must be a number");
     CHECK_THROWS_MSG(cfg_from("{\"timer\": {\"finish_sound\": 1}}"), ConfigError, "true or false");
-    CHECK_THROWS_MSG(cfg_from("{\"window\": {\"title\": 5}}"), ConfigError, "must be text");
+    CHECK_THROWS_MSG(cfg_from("{\"display\": {\"title\": 5}}"), ConfigError, "must be text");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"shadows\": {\"offset\": 5}}}"), ConfigError, "must be a list");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"shadows\": {\"offset\": [1]}}}"), ConfigError, "two numbers");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"shadows\": {\"offset\": [1, \"a\"]}}}"), ConfigError, "two numbers");
@@ -85,7 +85,8 @@ TEST(config_choices_are_validated_case_insensitively) {
     CHECK_THROWS_MSG(cfg_from("{\"hourglass\": {\"bulb_shape\": \"cube\"}}"), ConfigError, "classic");
     CHECK_THROWS_MSG(cfg_from("{\"gpu\": {\"physics\": \"maybe\"}}"), ConfigError, "auto, on, off");
     CHECK_EQ(cfg_from("{\"hourglass\": {\"bulb_shape\": \"BELL\"}}").hourglass.bulb_shape, std::string("bell"));
-    CHECK_EQ(cfg_from("{\"timer\": {\"on_finish\": \"Flip\"}}").timer.on_finish, std::string("flip"));
+    CHECK_EQ(cfg_from("{\"timer\": {\"on_finish\": \"Exit\"}}").timer.on_finish, std::string("exit"));
+    CHECK_THROWS_MSG(cfg_from("{\"timer\": {\"on_finish\": \"flip\"}}"), ConfigError, "hold, exit");
 }
 
 TEST(config_out_of_range_numbers_are_clamped_with_a_warning) {
@@ -102,16 +103,16 @@ TEST(config_out_of_range_numbers_are_clamped_with_a_warning) {
 }
 
 TEST(config_integers_are_rounded) {
-    Config c = cfg_from("{\"particles\": {\"count\": 10.6}, \"window\": {\"fps\": 59.4}}");
+    Config c = cfg_from("{\"particles\": {\"count\": 10.6}, \"display\": {\"fps\": 59.4}}");
     CHECK_EQ(c.particle_count, 11);
-    CHECK_EQ(c.window.fps, 59);
+    CHECK_EQ(c.display.fps, 59);
 }
 
 TEST(config_flexible_fields) {
     Config c = cfg_from("{\"particle\": {\"size\": 5.5}, \"hourglass\": {\"neck_width\": 70}, "
                         "\"performance\": {\"seed\": 99}, \"timer\": {\"duration\": 90}, "
                         "\"appearance\": {\"cap_color\": \"red\", \"background_color2\": \"#000\"}, "
-                        "\"window\": {\"hud_color\": \"white\"}}");
+                        "\"display\": {\"hud_color\": \"white\"}}");
     CHECK(!c.particle.size_auto);
     CHECK_NEAR(c.particle.size, 5.5, 0.0);
     CHECK(!c.hourglass.neck_auto);
@@ -121,7 +122,7 @@ TEST(config_flexible_fields) {
     CHECK_EQ(c.timer.duration, std::string("90s"));
     CHECK_EQ(c.appearance.cap_color, std::string("red"));
     CHECK_EQ(c.appearance.background_color2, std::string("#000"));
-    CHECK_EQ(c.window.hud_color, std::string("white"));
+    CHECK_EQ(c.display.hud_color, std::string("white"));
 
     Config d = cfg_from("{\"particle\": {\"size\": \"AUTO\"}, \"hourglass\": {\"neck_width\": \"Auto\"}}");
     CHECK(d.particle.size_auto);
@@ -142,7 +143,7 @@ TEST(config_bad_colours_fail_at_load_time) {
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"particle_color\": \"#12\"}}"), ConfigError, "particle_color");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"cap_color\": \"zzz\"}}"), ConfigError, "cap_color");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"background_color2\": \"zzz\"}}"), ConfigError, "background_color2");
-    CHECK_THROWS_MSG(cfg_from("{\"window\": {\"hud_color\": \"zzz\"}}"), ConfigError, "hud_color");
+    CHECK_THROWS_MSG(cfg_from("{\"display\": {\"hud_color\": \"zzz\"}}"), ConfigError, "hud_color");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"outline_color\": \"zzz\"}}"), ConfigError, "outline_color");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"glass_color\": \"zzz\"}}"), ConfigError, "glass_color");
     CHECK_THROWS_MSG(cfg_from("{\"appearance\": {\"shadows\": {\"color\": \"zzz\"}}}"), ConfigError, "shadows.color");
@@ -271,7 +272,7 @@ TEST(config_overrides) {
     apply_override(u, "physics.moisture=0.4");
     apply_override(u, "mode=particles");
     apply_override(u, "appearance.particle_color=#ff0000");
-    apply_override(u, "window.title=My glass");
+    apply_override(u, "display.title=My glass");
     apply_override(u, "physics.vibration.axis=\"vertical\"");
     apply_override(u, "appearance.shadows.offset=[1,2]");
     apply_override(u, "physics.moisture=0.5");  // replaces the earlier value
@@ -280,7 +281,7 @@ TEST(config_overrides) {
     Config c = config_from_json(u);
     CHECK_EQ(c.mode, std::string("particles"));
     CHECK_EQ(c.appearance.particle_color, std::string("#ff0000"));
-    CHECK_EQ(c.window.title, std::string("My glass"));
+    CHECK_EQ(c.display.title, std::string("My glass"));
     CHECK_NEAR(c.physics.gravity, 2.0, 0.0);
     CHECK_NEAR(c.physics.moisture, 0.0, 0.0);  // wiped by the scalar override
     CHECK_NEAR(c.appearance.shadows.offset_y, 2.0, 0.0);
@@ -307,20 +308,20 @@ TEST(config_default_json_is_complete_and_loadable) {
     Config c = config_from_json(d);  // the defaults must be a valid config themselves
     CHECK_EQ(c.mode, std::string("timer"));
     CHECK(d.find("gpu") != nullptr);
-    CHECK(d.find("window") != nullptr);
+    CHECK(d.find("display") != nullptr);
     // the effective config is stable: printing and reloading changes nothing
     Config again = config_from_json(Json::parse(c.merged.dump(2)));
     CHECK_EQ(again.merged.dump(0), c.merged.dump(0));
 }
 
-// Every sample file in configs/ must load, build a world and pass validation.
-TEST(all_sample_configs_load_and_build) {
-    const std::string dir = std::string(HG_SOURCE_DIR) + "/configs";
-    const char* names[] = {"conical_light_theme", "moon_vacuum", "particles_big_grains", "particles_demo",
-                           "reference_all_options", "shaken", "static_electricity", "syrup", "timer_1min",
-                           "timer_90min_preview", "timer_loop", "timer_until", "wet_sand", "gpu_large_pile"};
-    for (const char* n : names) {
-        hg::Config cfg = hg::load_config(dir + "/" + n + ".json");
+// Every section of the shipped config.json must load, build a world and pass validation.
+TEST(all_sections_of_config_json_load_and_build) {
+    const std::string path = std::string(HG_SOURCE_DIR) + "/config.json";
+    const hg::Json file = hg::read_config_json(path);
+    const auto names = hg::profile_names(file);
+    CHECK(names.size() >= 14);
+    for (const std::string& n : names) {
+        hg::Config cfg = hg::load_config(path, n);
         cfg.gpu.physics = "off";
         cfg.performance.sdf_resolution = 6;
         hg::BuildOptions bo;
@@ -328,4 +329,50 @@ TEST(all_sample_configs_load_and_build) {
         auto w = hg::build_world(cfg, bo);
         CHECK(w != nullptr);
     }
+    // the default section runs, and the shared display defaults are the documented ones
+    hg::Config def = hg::load_config(path);
+    CHECK(!def.display.hud_displayed);
+    CHECK(!def.display.fullscreen);
+    CHECK(!def.display.auto_flip);
+}
+
+TEST(combined_config_selects_sections_and_merges_display) {
+    const hg::Json file = hg::Json::parse(
+        "{\"active\": \"b\", \"display\": {\"title\": \"Shared\", \"fps\": 30, \"fullscreen\": true},"
+        " \"_note\": 1, \"a\": {\"mode\": \"particles\"},"
+        " \"b\": {\"timer\": {\"minutes\": 2}, \"display\": {\"fps\": 45}}}");
+    const auto names = hg::profile_names(file);
+    CHECK_EQ(names.size(), size_t(2));
+    CHECK(hg::is_combined_config(file, ""));
+    CHECK(!hg::is_combined_config(hg::Json::parse("{\"mode\": \"timer\"}"), ""));
+    CHECK(hg::is_combined_config(hg::Json::parse("{\"mode\": \"timer\"}"), "x"));
+    std::string chosen;
+    hg::Config b = hg::config_from_json(hg::select_profile(file, "", &chosen));
+    CHECK_EQ(chosen, std::string("b"));
+    CHECK_EQ(b.display.title, std::string("Shared"));
+    CHECK_EQ(b.display.fps, 45);          // the section's own display wins
+    CHECK(b.display.fullscreen);          // the shared value is inherited
+    hg::Config a = hg::config_from_json(hg::select_profile(file, "a", &chosen));
+    CHECK_EQ(chosen, std::string("a"));
+    CHECK_EQ(a.display.fps, 30);
+    CHECK(a.mode == "particles");
+    // a flat file passes through untouched
+    const hg::Json flat = hg::Json::parse("{\"mode\": \"particles\"}");
+    CHECK(hg::select_profile(flat, "").dump() == flat.dump());
+    CHECK_THROWS_MSG(hg::select_profile(file, "nope"), ConfigError, "available: a, b");
+    CHECK_THROWS_MSG(hg::select_profile(hg::Json::parse("{\"active\": \"z\"}"), ""), ConfigError, "available: none");
+    CHECK_THROWS_MSG(hg::select_profile(hg::Json::parse("{\"active\": 3, \"a\": {}}"), ""), ConfigError, "'active'");
+    CHECK_THROWS_MSG(hg::select_profile(hg::Json::parse("{\"active\": \"a\", \"display\": 3, \"a\": {}}"), ""),
+                     ConfigError, "'display'");
+    CHECK(hg::profile_names(hg::Json::parse("[1]")).empty());
+}
+
+TEST(display_options_and_pause_units) {
+    Config c = cfg_from("{\"display\": {\"hud_displayed\": true, \"fullscreen\": true, \"auto_flip\": true,"
+                        " \"auto_flip_pause_seconds\": 2, \"auto_flip_pause_milliseconds\": 250}}");
+    CHECK(c.display.hud_displayed);
+    CHECK(c.display.fullscreen);
+    CHECK(c.display.auto_flip);
+    CHECK_NEAR(c.display.auto_flip_pause, 2.25, 1e-12);
+    CHECK_NEAR(cfg_from("{}").display.auto_flip_pause, 3.0, 1e-12);
 }

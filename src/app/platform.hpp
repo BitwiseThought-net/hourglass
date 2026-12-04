@@ -36,7 +36,7 @@ class Platform {
 public:
     virtual ~Platform() = default;
     // Opens the window.  On return *w and *h hold the drawable size in pixels.
-    virtual bool open(const WindowCfg& cfg, const std::string& render_mode, int* w, int* h,
+    virtual bool open(const DisplayCfg& cfg, const std::string& render_mode, int* w, int* h,
                       std::string* error) = 0;
     virtual std::vector<Event> poll() = 0;
     virtual double now() const = 0;  // seconds, monotonic

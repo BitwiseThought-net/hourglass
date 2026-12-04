@@ -70,9 +70,10 @@ private:
     std::unique_ptr<Renderer> renderer_;
     std::string physics_name_;
     State state_ = State::Running;
-    bool paused_ = false, quit_ = false, hud_on_ = true, beeped_ = false;
+    bool paused_ = false, quit_ = false, hud_on_ = false, beeped_ = false;
     long ticks_ = 0;
     int w_ = 0, h_ = 0;
+    double empty_clock_ = 0;     // particle mode: seconds the upper bulb has been empty
     double finished_clock_ = 0;  // seconds since the timer finished
     double flip_t_ = 0, flip_from_ = 0;
     double fps_ = 0;

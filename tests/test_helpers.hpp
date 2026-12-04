@@ -14,8 +14,9 @@ inline hg::Config fast_config(std::initializer_list<const char*> overrides = {})
     hg::Json u = hg::Json::object();
     hg::apply_override(u, "performance.sdf_resolution=5");
     hg::apply_override(u, "performance.seed=5");
-    hg::apply_override(u, "window.width=320");
-    hg::apply_override(u, "window.height=360");
+    hg::apply_override(u, "display.hud_displayed=true");
+    hg::apply_override(u, "display.width=320");
+    hg::apply_override(u, "display.height=360");
     hg::apply_override(u, "gpu.physics=\"off\"");
     hg::apply_override(u, "gpu.render=\"off\"");
     for (const char* o : overrides) hg::apply_override(u, o);

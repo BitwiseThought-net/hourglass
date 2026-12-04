@@ -11,6 +11,8 @@ namespace hg {
 
 struct CliOptions {
     std::string config_path;
+    std::string profile;     // section of a combined config file (default: its "active")
+    bool list_profiles = false;
     std::vector<std::string> sets;  // "section.key=value", applied in order
     bool help = false, version = false, print_config = false, check = false, list_gpus = false;
     bool headless = false;

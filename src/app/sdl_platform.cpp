@@ -21,7 +21,7 @@ public:
         if (inited_) SDL_Quit();
     }
 
-    bool open(const WindowCfg& cfg, const std::string& render_mode, int* w, int* h,
+    bool open(const DisplayCfg& cfg, const std::string& render_mode, int* w, int* h,
               std::string* error) override {
         if (SDL_Init(SDL_INIT_VIDEO) != 0) {
             if (error) *error = std::string("SDL_Init failed: ") + SDL_GetError();
@@ -89,7 +89,7 @@ public:
                     default: break;
                 }
                 if (k != Key::None) out.push_back(Event::key_down(k));
-            } else if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+            } else if (e.type == SDL_WINDOWEVENT && (e.display.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                                                      e.window.event == SDL_WINDOWEVENT_RESIZED)) {
                 int w = 0, h = 0;
                 SDL_GetRendererOutputSize(renderer_, &w, &h);

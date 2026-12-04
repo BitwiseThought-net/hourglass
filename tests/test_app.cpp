@@ -15,16 +15,16 @@ WorldFactory factory_with(std::vector<std::string> overrides, std::string label 
         Json u = Json::object();
         apply_override(u, "performance.sdf_resolution=5");
         apply_override(u, "performance.seed=5");
-        apply_override(u, "window.width=320");
-        apply_override(u, "window.height=360");
+        apply_override(u, "display.hud_displayed=true");
+        apply_override(u, "display.width=320");
+        apply_override(u, "display.height=360");
         for (const auto& o : overrides) apply_override(u, o);
         return std::make_pair(build_world(config_from_json(u)), label);
     };
 }
 
 WorldFactory timer_factory(std::vector<std::string> extra = {}) {
-    std::vector<std::string> o = {"timer.duration=\"3s\"", "timer.min_grains=60", "timer.restart_delay=0.5",
-                                  "timer.flip_duration=0.4"};
+    std::vector<std::string> o = {"timer.duration=\"3s\"", "timer.min_grains=60", "timer.flip_duration=0.4"};
     o.insert(o.end(), extra.begin(), extra.end());
     return factory_with(o);
 }
@@ -97,9 +97,9 @@ TEST(app_exit_on_finish_requests_quit) {
     CHECK(app.quit_requested());
 }
 
-TEST(app_flip_on_finish_turns_the_glass_and_restarts_the_timer) {
+TEST(app_auto_flip_turns_the_glass_and_restarts_the_timer) {
     NullPlatform p;
-    App app(timer_factory({"timer.on_finish=\"flip\""}), p);
+    App app(timer_factory({"display.auto_flip=true", "display.auto_flip_pause_seconds=0", "display.auto_flip_pause_milliseconds=500"}), p);
     REQUIRE(tick_until_finished(app));
     const double tilt0 = app.world().sim->tilt;
     bool saw_flip = false;
@@ -240,7 +240,7 @@ TEST(app_run_loop_presents_frames_and_stops_after_max_ticks) {
     NullPlatform p;
     AppOptions o;
     o.max_ticks = 30;
-    App app(particle_factory({"window.title=\"Glass\""}), p, o);
+    App app(particle_factory({"display.title=\"Glass\""}), p, o);
     CHECK_EQ(app.run(), 0);
     CHECK_EQ(app.ticks(), 30L);
     CHECK(p.presented > 20);
@@ -289,7 +289,7 @@ TEST(app_run_sleeps_to_the_frame_rate_when_vsync_is_off) {
     NullPlatform p;
     AppOptions o;
     o.max_ticks = 20;
-    App app(particle_factory({"window.vsync=false", "window.fps=30"}), p, o);
+    App app(particle_factory({"display.vsync=false", "display.fps=30"}), p, o);
     p.frame_seconds = 0.001;
     CHECK_EQ(app.run(), 0);
     CHECK(p.slept > 0.1);
@@ -334,4 +334,54 @@ TEST(app_hud_toggle_forces_an_overlay_refresh) {
     app.run();
     CHECK(p.overlay_uploads >= 2);
     CHECK(!app.hud_visible());
+}
+
+TEST(app_particle_mode_auto_flips_once_the_upper_bulb_is_empty) {
+    NullPlatform p;
+    App app(particle_factory({"display.auto_flip=true", "display.auto_flip_pause_milliseconds=300",
+                              "display.auto_flip_pause_seconds=0"}), p);
+    bool saw_flip = false;
+    bool was_empty_first = false;
+    for (int i = 0; i < 60 * 60 && !saw_flip; ++i) {
+        app.tick(1.0 / 60);
+        if (app.state() == App::State::Flipping) {
+            saw_flip = true;
+            was_empty_first = true;
+        }
+    }
+    REQUIRE(saw_flip);
+    CHECK(was_empty_first);
+    for (int i = 0; i < 200 && app.state() != App::State::Running; ++i) app.tick(1.0 / 60);
+    CHECK(app.state() == App::State::Running);
+    CHECK_NEAR(app.world().sim->tilt, kPi, 1e-9);
+    // the sand is now in the new upper bulb, so it does not flip again straight away
+    for (int i = 0; i < 30; ++i) app.tick(1.0 / 60);
+    CHECK(app.state() == App::State::Running);
+    CHECK(app.world().sim->counts().first > 0);
+}
+
+TEST(app_particle_mode_without_auto_flip_never_turns_the_glass) {
+    NullPlatform p;
+    App app(particle_factory({"display.auto_flip=false"}), p);
+    for (int i = 0; i < 60 * 25; ++i) app.tick(1.0 / 60);
+    CHECK(app.state() == App::State::Running);
+    CHECK_NEAR(app.world().sim->tilt, 0.0, 1e-12);
+}
+
+TEST(app_hud_is_hidden_by_default_and_shown_when_asked) {
+    NullPlatform p;
+    App hidden(particle_factory({"display.hud_displayed=false"}), p);
+    CHECK(!hidden.hud_visible());
+    CHECK(hidden.hud_lines().empty());
+    App shown(particle_factory({"display.hud_displayed=true"}), p);
+    CHECK(shown.hud_visible());
+}
+
+TEST(app_auto_flip_takes_precedence_over_exit_on_finish) {
+    NullPlatform p;
+    App app(timer_factory({"timer.on_finish=\"exit\"", "display.auto_flip=true",
+                           "display.auto_flip_pause_seconds=1"}), p);
+    REQUIRE(tick_until_finished(app));
+    for (int i = 0; i < 120; ++i) app.tick(1.0 / 60);
+    CHECK(!app.quit_requested());
 }

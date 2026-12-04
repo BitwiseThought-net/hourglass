@@ -16,10 +16,11 @@ void App::build_world() {
     world_ = std::move(made.first);
     physics_name_ = made.second;
     renderer_ = std::make_unique<Renderer>(world_->cfg, *world_->geom);
-    hud_on_ = world_->cfg.window.show_hud;
+    hud_on_ = world_->cfg.display.hud_displayed;
     state_ = State::Running;
     beeped_ = false;
     finished_clock_ = 0;
+    empty_clock_ = 0;
     have_backdrop_ = false;
     cached_hud_.clear();
     hud_tick_ = -100;
@@ -45,6 +46,7 @@ void App::flip() {
     flip_from_ = world_->sim->tilt;
     beeped_ = false;
     finished_clock_ = 0;
+    empty_clock_ = 0;
 }
 
 void App::finish() {
@@ -82,8 +84,18 @@ void App::tick(double dt) {
     } else if (state_ == State::Finished) {
         finished_clock_ += dt;
         const TimerCfg& t = world_->cfg.timer;
-        if (t.on_finish == "flip" && finished_clock_ >= t.restart_delay) flip();
-        else if (t.on_finish == "exit" && finished_clock_ >= 1.5) quit_ = true;
+        const DisplayCfg& d = world_->cfg.display;
+        if (d.auto_flip && finished_clock_ >= d.auto_flip_pause) flip();
+        else if (!d.auto_flip && t.on_finish == "exit" && finished_clock_ >= 1.5) quit_ = true;
+    } else if (state_ == State::Running && !world_->gov) {
+        // Particle mode: the sand has run out once nothing is left in the upper bulb.
+        const DisplayCfg& d = world_->cfg.display;
+        if (sim.counts().first == 0) {
+            empty_clock_ += dt;
+            if (d.auto_flip && empty_clock_ >= d.auto_flip_pause) flip();
+        } else {
+            empty_clock_ = 0;
+        }
     }
 }
 
@@ -145,8 +157,8 @@ std::vector<HudLine> App::hud_lines() const {
 
 void App::render_software(Framebuffer& out) {
     if (w_ <= 0) {
-        w_ = world_->cfg.window.width;
-        h_ = world_->cfg.window.height;
+        w_ = world_->cfg.display.width;
+        h_ = world_->cfg.display.height;
     }
     if (out.w != w_ || out.h != h_) out.resize(w_, h_);
     renderer_->draw_frame(out, make_view(w_, h_, *world_->geom, world_->cfg, world_->sim->tilt),
@@ -203,19 +215,19 @@ void App::draw_and_present() {
 }
 
 int App::run() {
-    int w = world_->cfg.window.width, h = world_->cfg.window.height;
+    int w = world_->cfg.display.width, h = world_->cfg.display.height;
     std::string error;
-    if (!platform_.open(world_->cfg.window, opt_.render_mode, &w, &h, &error)) {
+    if (!platform_.open(world_->cfg.display, opt_.render_mode, &w, &h, &error)) {
         error_ = "cannot open the window: " + error;
         return 2;
     }
     w_ = w;
     h_ = h;
-    platform_.set_title(world_->cfg.window.title);
+    platform_.set_title(world_->cfg.display.title);
 
     double accum = 0, fps_clock = platform_.now(), last = fps_clock;
     int fps_frames = 0;
-    const double frame_budget = 1.0 / std::max(world_->cfg.window.fps, 1);
+    const double frame_budget = 1.0 / std::max(world_->cfg.display.fps, 1);
     while (!quit_) {
         for (const Event& e : platform_.poll()) handle(e);
         if (quit_) break;
@@ -239,7 +251,7 @@ int App::run() {
             fps_clock = t;
         }
         draw_and_present();
-        if (!world_->cfg.window.vsync) {
+        if (!world_->cfg.display.vsync) {
             const double spent = platform_.now() - t;
             if (spent < frame_budget) platform_.sleep(frame_budget - spent);
         }

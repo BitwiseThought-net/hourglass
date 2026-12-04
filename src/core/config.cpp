@@ -19,7 +19,7 @@ const char* kDefaults = R"JSON({
   "timer": {
     "hours": 0, "minutes": 1, "seconds": 0, "duration": null, "until": null,
     "time_scale": 1, "grains_per_second": 10, "min_grains": 60,
-    "on_finish": "hold", "restart_delay": 3, "finish_sound": true, "flip_duration": 1.5
+    "on_finish": "hold", "finish_sound": true, "flip_duration": 1.5
   },
   "particles": { "count": 1500 },
   "particle": {
@@ -51,9 +51,10 @@ const char* kDefaults = R"JSON({
       "offset": [18, 22], "blur": 8, "particle_shadows": true
     }
   },
-  "window": {
+  "display": {
     "width": 800, "height": 900, "title": "Hourglass", "fullscreen": false,
-    "resizable": true, "fps": 60, "vsync": true, "show_hud": true, "hud_color": null
+    "resizable": true, "fps": 60, "vsync": true, "hud_displayed": false, "hud_color": null,
+    "auto_flip": false, "auto_flip_pause_seconds": 3, "auto_flip_pause_milliseconds": 0
   }
 })JSON";
 
@@ -64,7 +65,7 @@ struct Limit {
 const std::map<std::string, Limit>& limits() {
     static const std::map<std::string, Limit> m = {
         {"timer.time_scale", {0.01, 100000}},       {"timer.grains_per_second", {0.01, 10000}},
-        {"timer.min_grains", {2, 100000}},          {"timer.restart_delay", {0, 3600}},
+        {"timer.min_grains", {2, 100000}},          
         {"timer.flip_duration", {0.1, 30}},         {"particles.count", {1, 200000}},
         {"particle.size_variation", {0, 0.6}},      {"particle.fill_fraction", {0.05, 1}},
         {"particle.initial_speed", {0, 5000}},      {"particle.max_speed", {10, 5000}},
@@ -83,8 +84,10 @@ const std::map<std::string, Limit>& limits() {
         {"appearance.cap_height", {0, 200}},        {"appearance.particle_opacity", {0, 1}},
         {"appearance.particle_color_variation", {0, 1}},
         {"appearance.shadows.opacity", {0, 1}},     {"appearance.shadows.blur", {0, 100}},
-        {"window.width", {200, 8000}},              {"window.height", {200, 8000}},
-        {"window.fps", {5, 500}},
+        {"display.width", {200, 8000}},              {"display.height", {200, 8000}},
+        {"display.fps", {5, 500}},
+        {"display.auto_flip_pause_seconds", {0, 86400}},
+        {"display.auto_flip_pause_milliseconds", {0, 3600000}},
     };
     return m;
 }
@@ -92,7 +95,7 @@ const std::map<std::string, Limit>& limits() {
 const std::map<std::string, std::vector<std::string>>& choices() {
     static const std::map<std::string, std::vector<std::string>> m = {
         {"mode", {"timer", "particles"}},
-        {"timer.on_finish", {"hold", "flip", "exit"}},
+        {"timer.on_finish", {"hold", "exit"}},
         {"hourglass.bulb_shape", {"classic", "conical", "bell", "round", "parabolic"}},
         {"physics.vibration.axis", {"horizontal", "vertical", "both", "random"}},
         {"gpu.physics", {"auto", "on", "off"}},
@@ -105,8 +108,8 @@ const std::set<std::string>& integers() {
     static const std::set<std::string> s = {
         "timer.min_grains", "particles.count",       "performance.max_particles",
         "performance.substeps", "performance.iterations", "gpu.device",
-        "gpu.min_particles", "appearance.shadows.blur", "window.width",
-        "window.height",     "window.fps"};
+        "gpu.min_particles", "appearance.shadows.blur", "display.width",
+        "display.height",     "display.fps"};
     return s;
 }
 
@@ -114,7 +117,7 @@ const std::set<std::string>& flexible() {
     static const std::set<std::string> s = {
         "timer.duration",     "timer.until",         "particle.size",
         "hourglass.neck_width", "appearance.background_color2",
-        "appearance.cap_color", "window.hud_color",  "performance.seed"};
+        "appearance.cap_color", "display.hud_color",  "performance.seed"};
     return s;
 }
 
@@ -231,7 +234,6 @@ Config config_from_json(const Json& user) {
     t.grains_per_second = num(r, "timer.grains_per_second");
     t.min_grains = integer(r, "timer.min_grains");
     t.on_finish = text(r, "timer.on_finish");
-    t.restart_delay = num(r, "timer.restart_delay");
     t.finish_sound = flag(r, "timer.finish_sound");
     t.flip_duration = num(r, "timer.flip_duration");
 
@@ -336,16 +338,19 @@ Config config_from_json(const Json& user) {
     a.shadows.blur = integer(r, "appearance.shadows.blur");
     a.shadows.particle_shadows = flag(r, "appearance.shadows.particle_shadows");
 
-    WindowCfg& w = c.window;
-    w.width = integer(r, "window.width");
-    w.height = integer(r, "window.height");
-    w.title = text(r, "window.title");
-    w.fullscreen = flag(r, "window.fullscreen");
-    w.resizable = flag(r, "window.resizable");
-    w.fps = integer(r, "window.fps");
-    w.vsync = flag(r, "window.vsync");
-    w.show_hud = flag(r, "window.show_hud");
-    w.hud_color = opt_text(r, "window.hud_color");
+    DisplayCfg& w = c.display;
+    w.width = integer(r, "display.width");
+    w.height = integer(r, "display.height");
+    w.title = text(r, "display.title");
+    w.fullscreen = flag(r, "display.fullscreen");
+    w.resizable = flag(r, "display.resizable");
+    w.fps = integer(r, "display.fps");
+    w.vsync = flag(r, "display.vsync");
+    w.hud_displayed = flag(r, "display.hud_displayed");
+    w.hud_color = opt_text(r, "display.hud_color");
+    w.auto_flip = flag(r, "display.auto_flip");
+    w.auto_flip_pause = num(r, "display.auto_flip_pause_seconds") +
+                        num(r, "display.auto_flip_pause_milliseconds") / 1000.0;
 
     // Fail early on unreadable colours so the user sees the problem at startup.
     color_of(a.background_color, "appearance.background_color");
@@ -355,7 +360,7 @@ Config config_from_json(const Json& user) {
     if (!a.cap_color.empty()) color_of(a.cap_color, "appearance.cap_color");
     color_of(a.particle_color, "appearance.particle_color");
     color_of(a.shadows.color, "appearance.shadows.color");
-    if (!w.hud_color.empty()) color_of(w.hud_color, "window.hud_color");
+    if (!w.hud_color.empty()) color_of(w.hud_color, "display.hud_color");
     return c;
 }
 
@@ -371,9 +376,53 @@ Json read_config_json(const std::string& path) {
     }
 }
 
-Config load_config(const std::string& path) {
+bool is_combined_config(const Json& file, const std::string& wanted) {
+    return !wanted.empty() || (file.is_object() && file.find("active") != nullptr);
+}
+
+std::vector<std::string> profile_names(const Json& file) {
+    std::vector<std::string> names;
+    if (!file.is_object()) return names;
+    for (const auto& kv : file.members()) {
+        if (kv.first.empty() || kv.first[0] == '_' || kv.first == "active" || kv.first == "display") continue;
+        if (kv.second.is_object()) names.push_back(kv.first);
+    }
+    return names;
+}
+
+Json select_profile(const Json& file, const std::string& wanted, std::string* chosen) {
+    if (!is_combined_config(file, wanted)) return file;
+    std::string name = wanted;
+    if (name.empty()) {
+        const Json* a = file.find("active");
+        if (!a || !a->is_string()) throw ConfigError("'active' must name one of the sections in the file");
+        name = a->as_string();
+    }
+    const std::vector<std::string> names = profile_names(file);
+    if (std::find(names.begin(), names.end(), name) == names.end()) {
+        std::string list;
+        for (const std::string& n : names) list += (list.empty() ? "" : ", ") + n;
+        throw ConfigError("no section named '" + name + "' in the config file (available: " +
+                          (list.empty() ? "none" : list) + ")");
+    }
+    if (chosen) *chosen = name;
+    Json out = *file.find(name);
+    const Json* shared = file.find("display");
+    if (shared && !shared->is_object()) throw ConfigError("'display' must be an object");
+    if (shared) {
+        Json display = Json::object();
+        for (const auto& kv : shared->members()) display.set(kv.first, kv.second);
+        const Json* own = out.find("display");
+        if (own && own->is_object())
+            for (const auto& kv : own->members()) display.set(kv.first, kv.second);  // profile wins
+        out.set("display", display);
+    }
+    return out;
+}
+
+Config load_config(const std::string& path, const std::string& profile) {
     if (path.empty()) return config_from_json(Json::object());
-    return config_from_json(read_config_json(path));
+    return config_from_json(select_profile(read_config_json(path), profile));
 }
 
 void apply_override(Json& user, const std::string& assignment) {

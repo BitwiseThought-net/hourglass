@@ -26,8 +26,8 @@ std::string write_file(const std::string& name, const std::string& text) {
 }
 // Settings that keep every CLI test fast.
 const std::vector<std::string> kFast = {"-s", "performance.sdf_resolution=5", "-s", "performance.seed=3",
-                                        "-s", "gpu.physics=\"off\"", "-s", "window.width=320",
-                                        "-s", "window.height=360"};
+                                        "-s", "gpu.physics=\"off\"", "-s", "display.width=320",
+                                        "-s", "display.height=360"};
 std::vector<std::string> with_fast(std::vector<std::string> args) {
     args.insert(args.end(), kFast.begin(), kFast.end());
     return args;
@@ -105,11 +105,11 @@ TEST(cli_list_gpus_always_succeeds) {
 
 TEST(cli_print_config_shows_the_effective_settings) {
     const std::string path = write_file("pc.json", "{\"physics\": {\"moisture\": 0.25}}");
-    Result r = cli({path, "--print-config", "-s", "window.title=Demo"});
+    Result r = cli({path, "--print-config", "-s", "display.title=Demo"});
     CHECK_EQ(r.code, 0);
     Json j = Json::parse(r.out);
     CHECK_NEAR(j.find("physics")->find("moisture")->as_number(), 0.25, 0.0);
-    CHECK_EQ(j.find("window")->find("title")->as_string(), std::string("Demo"));
+    CHECK_EQ(j.find("display")->find("title")->as_string(), std::string("Demo"));
     CHECK(j.find("gpu") != nullptr);
     std::remove(path.c_str());
 }
@@ -221,3 +221,43 @@ TEST(cli_without_sdl_explains_how_to_get_a_window) {
 #else
 TEST(cli_with_sdl_reports_it) { CHECK(built_with_sdl()); }
 #endif
+
+namespace {
+const char* kCombined =
+    "{\"active\": \"two\", \"display\": {\"title\": \"Shared\"},"
+    " \"one\": {\"mode\": \"particles\", \"particles\": {\"count\": 80}},"
+    " \"two\": {\"mode\": \"particles\", \"particles\": {\"count\": 90}}}";
+}
+
+TEST(cli_selects_a_section_of_a_combined_file) {
+    const std::string path = write_file("combined.json", kCombined);
+    Result r = cli({path, "--print-config"});
+    CHECK_EQ(r.code, 0);
+    Json j = Json::parse(r.out);
+    CHECK_EQ(static_cast<int>(j.find("particles")->find("count")->as_number()), 90);
+    CHECK_EQ(j.find("display")->find("title")->as_string(), std::string("Shared"));
+    r = cli({"-c", path, "-p", "one", "--print-config"});
+    CHECK_EQ(static_cast<int>(Json::parse(r.out).find("particles")->find("count")->as_number()), 80);
+    r = cli({"-c", path, "--profile=one", "--print-config"});
+    CHECK_EQ(static_cast<int>(Json::parse(r.out).find("particles")->find("count")->as_number()), 80);
+    r = cli({"-c", path, "--list-profiles"});
+    CHECK_EQ(r.code, 0);
+    CHECK(r.out.find("  one\n") != std::string::npos);
+    CHECK(r.out.find("* two\n") != std::string::npos);
+    r = cli({"-c", path, "-p", "missing", "--check"});
+    CHECK_EQ(r.code, 1);
+    CHECK(r.err.find("available: one, two") != std::string::npos);
+    std::remove(path.c_str());
+}
+
+TEST(cli_profile_options_need_a_file_and_a_value) {
+    CHECK_EQ(cli({"--list-profiles"}).code, 1);
+    CHECK_EQ(cli({"-p", "x"}).code, 1);
+    CHECK_EQ(cli({"-p"}).code, 1);
+    // a flat file listed as profiles prints nothing but succeeds
+    const std::string path = write_file("flat.json", "{\"mode\": \"particles\"}");
+    Result r = cli({path, "--list-profiles"});
+    CHECK_EQ(r.code, 0);
+    CHECK(r.out.empty());
+    std::remove(path.c_str());
+}
