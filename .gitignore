@@ -1,2 +1,4 @@
 build/
 build-cov/
+coverage/
+ci-out/

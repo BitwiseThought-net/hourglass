@@ -96,7 +96,7 @@ TEST(font_glyphs_and_metrics) {
     for (int i = 0; i < kGlyphW; ++i) CHECK_EQ(sp[i], 0);
     const unsigned char* a = glyph_columns('A');
     int bits = 0;
-    for (int i = 0; i < kGlyphW; ++i) bits += __builtin_popcount(a[i]);
+    for (int i = 0; i < kGlyphW; ++i) for (unsigned v = a[i]; v; v >>= 1) bits += static_cast<int>(v & 1u);
     CHECK(bits > 8);
     // characters outside the font draw as the fallback glyph, never crash
     CHECK(glyph_columns('\x01') != nullptr);

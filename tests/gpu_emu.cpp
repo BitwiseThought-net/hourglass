@@ -18,7 +18,7 @@ inline size_t& gid() {
     return g;
 }
 }  // namespace emu
-static inline size_t get_global_id(int) { return emu::gid(); }
+static inline int get_global_id(int) { return static_cast<int>(emu::gid()); }
 static inline int atomic_inc(int* p) { return (*p)++; }
 using std::fabs;
 using std::floor;

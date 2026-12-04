@@ -32,7 +32,7 @@ TEST(common_vec2_defaults_to_zero) {
     Vec2 v;
     CHECK_NEAR(v.x, 0.0, 0.0);
     CHECK_NEAR(v.y, 0.0, 0.0);
-    CHECK(kPi > 3.14159 && kPi < 3.1416);
+    CHECK_NEAR(kPi, 3.14159265358979, 1e-12);
 }
 
 TEST(rng_is_deterministic_per_seed) {

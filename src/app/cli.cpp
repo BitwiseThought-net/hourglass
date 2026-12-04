@@ -10,6 +10,7 @@
 #include "../render/png.hpp"
 #include "app.hpp"
 #include "null_platform.hpp"
+#include "screensaver.hpp"
 #include "sdl_platform.hpp"
 
 namespace hg {
@@ -33,11 +34,15 @@ usage: hourglass [config.json] [options]
       --gpu-render MODE  GPU drawing: auto, on or off
   -p, --profile NAME     use this section of a combined config file (default: its "active")
       --list-profiles    list the sections of the config file, then exit
+      --screensaver      run as a screensaver: fullscreen, any key or mouse movement ends it
+                         (Windows also passes /s, /c and /p). Without -c it looks for
+                         $HOURGLASS_CONFIG, the per-user config, then config.json beside the
+                         program. A top-level "screensaver" key in the file picks the section.
       --list-gpus        show the GPUs OpenCL can use, then exit
       --print-config     print the complete effective configuration, then exit
       --check            build the world, print what would run, then exit
       --headless         no window: simulate, optionally save a screenshot
-      --ticks N          headless: number of 1/60 s physics ticks to run
+      --ticks N          number of 1/60 s physics ticks to run (headless, or then quit a window)
       --seconds S        headless: simulated seconds to run
       --screenshot FILE  headless: write the last frame as a PNG
       --bench N          time N physics ticks, print the speed, then exit
@@ -87,6 +92,14 @@ CliOptions parse_cli(const std::vector<std::string>& args) {
         else if (a == "--check") o.check = true;
         else if (a == "--list-gpus") o.list_gpus = true;
         else if (a == "--list-profiles") o.list_profiles = true;
+        else if (a == "--screensaver") o.screensaver = true;
+        else if (parse_saver_request(a) != SaverRequest::None) {
+            const SaverRequest r = parse_saver_request(a);
+            if (r == SaverRequest::Run) o.screensaver = true;
+            if (r == SaverRequest::Configure) o.saver_configure = true;
+            if (r == SaverRequest::Preview) o.saver_preview = true;
+            if (i + 1 < args.size() && is_window_handle_arg(args[i + 1])) ++i;  // "/p 12345"
+        }
         else if (a == "-p") {
             if (i + 1 >= args.size()) throw ConfigError("option -p needs a value");
             o.profile = args[++i];
@@ -153,9 +166,26 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
             return 0;
         }
 
+        if (o.saver_preview) return 0;  // Windows asks for a tiny preview; we simply show nothing
+        if (o.saver_configure) {
+            // The settings are the config file: make sure a per-user copy exists and open it.
+            const std::string path = ensure_user_config(user_config_dir(), find_saver_config());
+            if (path.empty()) {
+                err << "[hourglass] error: no config.json found to edit (expected beside the program)\n";
+                return 1;
+            }
+            out << "config: " << path << "\n";
+            open_in_editor(path);
+            return 0;
+        }
+
+        std::string config_path = o.config_path;
+        std::string profile = o.profile;
+        if (o.screensaver && config_path.empty()) config_path = find_saver_config();
+
         Json user = Json::object();
-        if (!o.config_path.empty()) {
-            const Json file = read_config_json(o.config_path);
+        if (!config_path.empty()) {
+            const Json file = read_config_json(config_path);
             if (o.list_profiles) {
                 const std::string* active = nullptr;
                 const Json* a = file.find("active");
@@ -164,7 +194,11 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
                     out << (active && *active == n ? "* " : "  ") << n << "\n";
                 return 0;
             }
-            user = select_profile(file, o.profile);
+            if (o.screensaver && profile.empty()) {
+                const Json* s = file.find("screensaver");  // optional: which section the saver runs
+                if (s && s->is_string()) profile = s->as_string();
+            }
+            user = select_profile(file, profile);
         } else if (o.list_profiles || !o.profile.empty()) {
             throw ConfigError("--profile and --list-profiles need a config file");
         }
@@ -213,6 +247,15 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
 
         AppOptions ao;
         ao.render_mode = cfg.gpu.render;
+        ao.max_ticks = o.ticks;  // --ticks also bounds a windowed run (used by the CI smoke tests)
+        if (o.screensaver) {
+            ao.screensaver = true;
+            const std::string host = embedded_window_id();
+            if (!host.empty()) {
+                ao.embedded = true;
+                adopt_embedded_window(host);
+            }
+        }
         if (o.headless) {
             NullPlatform null_platform;
             Platform& platform = platform_override ? *platform_override : null_platform;

@@ -61,7 +61,7 @@ add_library(hourglass_core STATIC
   src/core/geometry.cpp src/core/physics.cpp src/core/timer.cpp src/core/world.cpp
   src/gpu/gpu_physics.cpp src/gpu/opencl_device.cpp src/gpu/gpu_select.cpp ${HG_KERNELS_CPP}
   src/render/framebuffer.cpp src/render/png.cpp src/render/font.cpp src/render/renderer.cpp
-  src/app/app.cpp src/app/cli.cpp src/app/sdl_platform.cpp)
+  src/app/app.cpp src/app/cli.cpp src/app/screensaver.cpp src/app/sdl_platform.cpp)
 target_include_directories(hourglass_core PUBLIC src)
 target_link_libraries(hourglass_core PUBLIC ${CMAKE_DL_LIBS})
 if(HG_SDL_FOUND)
@@ -91,6 +91,26 @@ if(WIN32 AND HG_SDL_FOUND AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)
   add_custom_command(TARGET hourglass POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:hourglass> $<TARGET_FILE_DIR:hourglass>
     COMMAND_EXPAND_LISTS)
+endif()
+
+# Windows screensaver: the same program built for the GUI subsystem (no console window) and named
+# hourglass.scr.  Windows starts it as "hourglass.scr /s" (see README.md, Screensaver).
+if(WIN32)
+  add_executable(hourglass_screensaver WIN32 src/app/main.cpp)
+  target_link_libraries(hourglass_screensaver PRIVATE hourglass_core)
+  if(MSVC)
+    target_link_options(hourglass_screensaver PRIVATE /ENTRY:mainCRTStartup)  # keep main(), no WinMain
+  else()
+    target_link_options(hourglass_screensaver PRIVATE -mwindows)
+  endif()
+  add_dependencies(hourglass_screensaver hourglass)  # build one after the other: both copy SDL2.dll
+  set_target_properties(hourglass_screensaver PROPERTIES OUTPUT_NAME "hourglass" SUFFIX ".scr")
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.21 AND HG_SDL_FOUND)
+    add_custom_command(TARGET hourglass_screensaver POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:hourglass_screensaver> $<TARGET_FILE_DIR:hourglass_screensaver>
+      COMMAND_EXPAND_LISTS)
+  endif()
+  install(TARGETS hourglass_screensaver RUNTIME DESTINATION bin)
 endif()
 
 install(TARGETS hourglass RUNTIME DESTINATION bin)

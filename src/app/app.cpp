@@ -9,6 +9,7 @@ namespace hg {
 App::App(WorldFactory factory, Platform& platform, AppOptions options)
     : factory_(std::move(factory)), platform_(platform), opt_(std::move(options)) {
     build_world();
+    saver_.start(platform_.now());
 }
 
 void App::build_world() {
@@ -100,6 +101,20 @@ void App::tick(double dt) {
 }
 
 void App::handle(const Event& e) {
+    if (opt_.screensaver) {
+        // Any real input ends a screensaver; the usual keys are not active in this mode.
+        const double now = platform_.now();
+        bool dismiss = false;
+        switch (e.type) {
+            case Event::KeyDown:
+            case Event::MouseButton: dismiss = saver_.on_activity(now); break;
+            case Event::MouseMove: dismiss = saver_.on_motion(e.w, e.h, now); break;
+            case Event::Quit:
+            case Event::Resize: break;
+        }
+        if (dismiss) quit_ = true;
+        if (e.type == Event::KeyDown || e.type == Event::MouseMove || e.type == Event::MouseButton) return;
+    }
     switch (e.type) {
         case Event::Quit: quit_ = true; break;
         case Event::Resize:
@@ -109,6 +124,8 @@ void App::handle(const Event& e) {
                 have_backdrop_ = false;
             }
             break;
+        case Event::MouseMove:
+        case Event::MouseButton: break;
         case Event::KeyDown:
             switch (e.key) {
                 case Key::Escape: quit_ = true; break;
@@ -217,13 +234,17 @@ void App::draw_and_present() {
 int App::run() {
     int w = world_->cfg.display.width, h = world_->cfg.display.height;
     std::string error;
-    if (!platform_.open(world_->cfg.display, opt_.render_mode, &w, &h, &error)) {
+    DisplayCfg display = world_->cfg.display;
+    if (opt_.screensaver) display.fullscreen = !opt_.embedded;  // an embedded saver fills its host window
+    if (!platform_.open(display, opt_.render_mode, &w, &h, &error)) {
         error_ = "cannot open the window: " + error;
         return 2;
     }
     w_ = w;
     h_ = h;
     platform_.set_title(world_->cfg.display.title);
+    if (opt_.screensaver) platform_.set_cursor_visible(false);
+    saver_.start(platform_.now());
 
     double accum = 0, fps_clock = platform_.now(), last = fps_clock;
     int fps_frames = 0;

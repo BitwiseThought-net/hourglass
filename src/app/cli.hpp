@@ -16,6 +16,8 @@ struct CliOptions {
     std::vector<std::string> sets;  // "section.key=value", applied in order
     bool help = false, version = false, print_config = false, check = false, list_gpus = false;
     bool headless = false;
+    bool screensaver = false;   // run as a screensaver (--screensaver or Windows /s)
+    bool saver_configure = false, saver_preview = false;  // Windows /c and /p
     long ticks = -1;        // headless / bench: physics ticks to run
     long bench = -1;        // run this many ticks, print timing, exit
     std::string screenshot; // headless: write a PNG of the last frame

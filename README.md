@@ -1,5 +1,9 @@
 # Hourglass - 2D sand physics simulation (C++)
 
+[![CI](badges/ci-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
+[![Coverage](badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
+[![Tests Passing](badges/tests-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
+
 A native C++17 program that draws a 2D hourglass in its own window and simulates the
 sand as thousands of individual grains (friction, bounce, air drag, viscosity, moisture,
 static charge, vibration, tilt). It runs from a command prompt on **Windows** and
@@ -11,6 +15,8 @@ both the physics and the drawing.
   meters the flow so the sand runs out at the requested time.
 * **Particle mode**: give a number of grains and watch them fall. The physics settings
   decide how they behave.
+* **Screensaver**: the same program, fullscreen, started by Windows or Ubuntu when the
+  computer is idle (section 9).
 
 > **Note on "Unreal".** This is a standalone application with its own physics engine and
 > window (C++ and SDL2). It is not an Unreal Engine project, so it needs no engine, editor
@@ -40,6 +46,10 @@ missing and then build the program and run the tests. Run them from the project 
 ```bash
 ./build.sh
 ```
+
+If you cloned from a system that does not keep the executable bit (for example on Windows), run
+`chmod +x *.sh scripts/*.sh tests/scripts/*.sh` once, or start the scripts with `bash`, as in
+`bash build.sh`.
 
 It asks for your sudo password once, installs `build-essential`, `cmake`, `pkg-config`,
 `libsdl2-dev` and the OpenCL loader (`ocl-icd-libopencl1`) if they are missing, configures a
@@ -112,6 +122,8 @@ Command line options (all optional, they override the file):
 | `--seed N` | Random seed for repeatable runs |
 | `--gpu MODE` | GPU physics: `auto`, `on`, `off` |
 | `--gpu-render MODE` | GPU drawing: `auto`, `on`, `off` |
+| `--screensaver` | Run as a screensaver: fullscreen, no cursor, any key, click or mouse movement ends it (Windows also passes `/s`, `/c`, `/p`) |
+| `--ticks N` | Run N physics ticks (1/60 s each), then quit. Also bounds a window run |
 | `--list-gpus` | List the GPUs OpenCL can use, then exit |
 | `--print-config` | Print the full effective configuration, then exit |
 | `--check` | Build the world, print what would run, then exit |
@@ -375,7 +387,84 @@ scripts/coverage.sh --fail-under 95      # for CI
 |---|---|
 | `SDL2 not found, building WITHOUT a window` | Install `libsdl2-dev` (Ubuntu) or SDL2 through vcpkg (Windows) and re-run CMake |
 | `cannot open the window` | No display is available (for example over SSH). Use `--headless --screenshot` |
+| The screensaver never starts (Linux) | Run `hourglass-idle --verbose --delay 5` in a terminal and read what it says. It needs GNOME's idle monitor or `xprintidle` |
+| Windows does not list the screensaver | Run `install_screensaver.bat` again, or start it by hand with `hourglass.scr /s`. The installer sets it for your account in the registry |
 | `--list-gpus` finds nothing | Install the vendor OpenCL driver. The program still runs on the CPU |
 | `gpu.physics is "on" but no GPU` | Use `"auto"`, or fix the driver |
 | Timer runs late on a slow machine | Lower `grains_per_second` or `max_particles`, or enable the GPU |
 | Sand clogs the neck | Leave `allow_clogging` false, or widen `neck_width` |
+
+## 9. Screensaver
+
+The screensaver is the same program in fullscreen with the cursor hidden. Any key press, mouse
+click or real mouse movement ends it (the first half second and small jiggles are ignored). It
+reads the same `config.json` and uses every setting in it, so the physics, colors, timer and
+`display` options all apply. `display.fullscreen` is always on in this mode.
+
+**Which config and section.** Without `-c` the screensaver looks, in this order, for
+`$HOURGLASS_CONFIG`, the per-user config (`%APPDATA%\Hourglass\config.json` on Windows,
+`~/.config/hourglass/config.json` on Linux), `config.json` next to the program, then
+`config.json` in the current folder. The installers create the per-user copy for you, so you can
+edit it without touching the project. In that file a top-level `"screensaver": "section_name"`
+picks the section the screensaver runs (the project's file uses `screensaver_loop`, an endless
+fall-and-flip using `display.auto_flip`, section 5.9). Without that key the `"active"` section runs.
+
+### Windows
+
+```bat
+build.bat
+install_screensaver.bat 10       :: start after 10 minutes of inactivity (default 5)
+uninstall_screensaver.bat        :: remove it again
+```
+
+`build.bat` also builds `build\Release\hourglass.scr`, the same program for the Windows GUI
+subsystem (no console window). The installer needs no administrator rights: it copies the
+program and `SDL2.dll` to `%LOCALAPPDATA%\Hourglass`, creates `%APPDATA%\Hourglass\config.json`
+if it is missing, and selects the screensaver for your account. Windows starts it as
+`hourglass.scr /s`; `/p` (the tiny preview in the settings dialog) shows nothing, and `/c` (the
+Settings button) opens your `config.json` in your default editor. Try it by hand with
+`"%LOCALAPPDATA%\Hourglass\hourglass.scr" /s`. Only the primary monitor is used.
+
+### Ubuntu Linux
+
+Ubuntu's GNOME has no plug-in screensavers, so a small idle watcher starts the program when
+you have been inactive:
+
+```bash
+./build.sh
+./install_screensaver.sh --minutes 10     # default 5; add --dry-run to preview, --uninstall to remove
+```
+
+This installs `hourglass` and `hourglass-idle` to `~/.local/bin`, creates
+`~/.config/hourglass/config.json` if missing, and runs the watcher at every login as a systemd
+user service (or a login autostart entry with `--autostart`, or when systemd user services are
+not available). The idle time comes from GNOME's idle monitor (Wayland and X11) or from
+`xprintidle` on other X11 desktops (`sudo apt install xprintidle`). Try it by hand with
+`~/.local/bin/hourglass --screensaver`. GNOME's own "Screen Blank" time should be longer than
+the delay so the screen is not turned off first.
+
+**XScreenSaver** (experimental): `./install_screensaver.sh --xscreensaver` installs a wrapper and
+a description file, then add the line `hourglass -root` to the programs list of
+`~/.xscreensaver`. XScreenSaver names its window in `$XSCREENSAVER_WINDOW`, and the program draws
+into that window instead of opening its own.
+
+## 10. Continuous integration and badges
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+1. **test**: builds with SDL2 on Ubuntu and on Windows, runs the whole test suite, a headless
+   screenshot, and a short run in a real SDL window (SDL's `dummy` video driver, no display
+   needed) in normal and screensaver mode. On Ubuntu it also runs the Python badge tests and the
+   shell tests of the idle watcher and installer.
+2. **screensaver-windows**: builds `hourglass.scr` and runs it like Windows does (`/p`, then `/s`).
+   Informational: it does not turn the main badge red.
+3. **coverage**: builds with gcov instrumentation, runs the tests, and fails below 95 percent line
+   coverage (`scripts/coverage.sh`). The report is uploaded as an artifact.
+4. **badges** (pushes to `main` only): `scripts/make_badges.py` writes `badges/ci-badge.svg`,
+   `badges/tests-badge.svg` and `badges/coverage-badge.svg` from the test log and the coverage
+   result, and commits them with `[skip ci]`. A failed job turns the badges red instead of leaving
+   them stale.
+
+The badges are plain SVG files in `badges/`, referenced by relative path at the top of this README.
+They do not use any external badge service. The links assume the repository is
+`github.com/BitwiseThought-net/hourglass`; change the three links at the top if yours differs.
