@@ -1,8 +1,0 @@
-{
-  "_comment": "A large pile of fine grains. Uses the GPU when one is found (gpu.physics auto), otherwise the CPU.",
-  "mode": "particles",
-  "particles": { "count": 5000 },
-  "particle": { "size": "auto" },
-  "performance": { "max_particles": 20000, "substeps": 3, "iterations": 4 },
-  "gpu": { "physics": "auto", "render": "auto", "device": 0, "min_particles": 800 }
-}

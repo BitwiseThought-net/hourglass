@@ -4,9 +4,11 @@
 #   scripts/coverage.sh                    build with coverage, run the tests, print a table
 #   scripts/coverage.sh --fail-under 98    exit 1 when total coverage is below 98 percent
 #   scripts/coverage.sh --missing          also list the uncovered line numbers of every file
+#   scripts/coverage.sh --json FILE        also write {"line_percent": N} (used for the README badge)
 #
 # Lines that gcov marks as reachable only through exception unwinding ("=====") are not counted,
-# and neither are lines carrying the comment "unreachable" (the return after an exhaustive switch).
+# and neither are lines carrying the comment "unreachable" (the return after an exhaustive switch)
+# or "coverage-exempt" (a line that starts a real external program).
 #
 # src/app/sdl_platform.cpp is left out of the totals: it is the thin layer that talks to SDL2
 # and a real window, which needs a display.  Everything else is counted.
@@ -14,11 +16,13 @@ set -euo pipefail
 
 fail_under=""
 missing=0
+json_out=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --fail-under) fail_under="$2"; shift 2 ;;
     --missing) missing=1; shift ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --json) json_out="$2"; shift 2 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -54,7 +58,7 @@ awk -v root="$root" -v show_missing="$missing" '
     cnt = f[1]; gsub(/ /, "", cnt)
     ln = f[2] + 0
     if (ln == 0 || cnt == "-" || cnt == "=====") next
-    if ($0 ~ /unreachable/) next
+    if ($0 ~ /unreachable|coverage-exempt/) next
     key = src SUBSEP ln
     seen[key] = 1
     files[src] = 1
@@ -99,6 +103,10 @@ awk -v root="$root" -v show_missing="$missing" '
  ' $(find "$out" -name '*.gcov') 2> "$out/total.txt"
 
 pct="$(sed -n 's/^TOTAL_PERCENT=//p' "$out/total.txt")"
+if [ -n "$json_out" ]; then
+  mkdir -p "$(dirname "$json_out")"
+  printf '{"line_percent": %s}\n' "$pct" > "$json_out"
+fi
 if [ -n "$fail_under" ]; then
   if awk -v a="$pct" -v b="$fail_under" 'BEGIN { exit !(a + 0 < b + 0) }'; then
     echo "coverage $pct% is below the required $fail_under%" >&2

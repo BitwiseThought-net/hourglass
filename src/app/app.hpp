@@ -11,6 +11,7 @@
 #include "../render/framebuffer.hpp"
 #include "../render/renderer.hpp"
 #include "platform.hpp"
+#include "screensaver.hpp"
 
 namespace hg {
 
@@ -22,6 +23,8 @@ struct AppOptions {
     long max_ticks = -1;        // stop after this many physics ticks (-1 = run until quit)
     double physics_dt = 1.0 / 60.0;
     std::string render_mode = "auto";  // auto | on | off  (gpu.render)
+    bool screensaver = false;          // fullscreen, no cursor, any input ends the program
+    bool embedded = false;             // screensaver drawn inside a window owned by someone else
 };
 
 class App {
@@ -77,6 +80,7 @@ private:
     double finished_clock_ = 0;  // seconds since the timer finished
     double flip_t_ = 0, flip_from_ = 0;
     double fps_ = 0;
+    DismissDetector saver_;
 
     // draw caches
     Framebuffer frame_, backdrop_, overlay_base_, overlay_;

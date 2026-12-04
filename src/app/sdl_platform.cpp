@@ -75,6 +75,10 @@ public:
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) {
                 out.push_back(Event::quit());
+            } else if (e.type == SDL_MOUSEMOTION) {
+                out.push_back(Event::mouse_move(e.motion.xrel, e.motion.yrel));
+            } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_FINGERDOWN) {
+                out.push_back(Event::mouse_button());
             } else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 Key k = Key::None;
                 switch (e.key.keysym.sym) {
@@ -88,7 +92,7 @@ public:
                     case SDLK_RIGHT: k = Key::TiltRight; break;
                     default: break;
                 }
-                if (k != Key::None) out.push_back(Event::key_down(k));
+                out.push_back(Event::key_down(k));  // unmapped keys still count as input (screensaver)
             } else if (e.type == SDL_WINDOWEVENT && (e.display.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                                                      e.window.event == SDL_WINDOWEVENT_RESIZED)) {
                 int w = 0, h = 0;
@@ -141,6 +145,7 @@ public:
         const Uint32 flags = SDL_GetWindowFlags(window_);
         SDL_SetWindowFullscreen(window_, (flags & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     }
+    void set_cursor_visible(bool v) override { SDL_ShowCursor(v ? SDL_ENABLE : SDL_DISABLE); }
     void set_title(const std::string& t) override {
         if (window_) SDL_SetWindowTitle(window_, t.c_str());
     }

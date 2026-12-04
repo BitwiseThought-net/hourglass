@@ -1,6 +1,8 @@
 {
   "_comment": "Hourglass configuration. \"active\" picks which section below runs (override with --profile NAME). The \"display\" section is shared by every section; a section may carry its own \"display\" to override it. Every setting is optional.",
   "active": "timer_1min",
+  "screensaver": "screensaver_loop",
+  "_screensaver_comment": "Section the screensaver runs (it ignores \"active\"). Remove this key to use \"active\".",
   "display": {
     "_comment": "GUI settings shared by all sections.",
     "width": 800,
@@ -196,6 +198,18 @@
       "render": "auto",
       "device": 0,
       "min_particles": 800
+    }
+  },
+  "screensaver_loop": {
+    "_comment": "Endless loop for the screensaver: the sand falls, the glass flips itself, repeat.",
+    "mode": "particles",
+    "particles": {
+      "count": 1500
+    },
+    "display": {
+      "auto_flip": true,
+      "auto_flip_pause_seconds": 2,
+      "hud_displayed": false
     }
   },
   "reference_all_options": {

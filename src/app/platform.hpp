@@ -14,12 +14,14 @@ namespace hg {
 enum class Key { None, Escape, Space, Flip, Reset, Hud, Fullscreen, TiltLeft, TiltRight, Faster, Slower };
 
 struct Event {
-    enum Type { Quit, KeyDown, Resize } type = Quit;
+    enum Type { Quit, KeyDown, Resize, MouseMove, MouseButton } type = Quit;
     Key key = Key::None;
-    int w = 0, h = 0;
+    int w = 0, h = 0;  // Resize: the new size.  MouseMove: how far the pointer moved (dx, dy)
     static Event quit() { return {Quit, Key::None, 0, 0}; }
     static Event key_down(Key k) { return {KeyDown, k, 0, 0}; }
     static Event resize(int w, int h) { return {Resize, Key::None, w, h}; }
+    static Event mouse_move(int dx, int dy) { return {MouseMove, Key::None, dx, dy}; }
+    static Event mouse_button() { return {MouseButton, Key::None, 0, 0}; }
 };
 
 // Layers for the GPU drawing path.  Backdrop and overlay are only re-uploaded when flagged.
@@ -46,6 +48,7 @@ public:
     virtual void draw_layers(const LayerFrame&) {}
     virtual void toggle_fullscreen() {}
     virtual void set_title(const std::string&) {}
+    virtual void set_cursor_visible(bool) {}
     virtual void beep() {}
     virtual std::string describe() const { return "none"; }
 };

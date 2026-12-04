@@ -1,0 +1,201 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      SDL_VIDEODRIVER: dummy   # run the real SDL app without a display
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SDL2 (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev ninja-build pkg-config
+
+      - name: Install SDL2 (Windows, vcpkg)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: vcpkg install sdl2:x64-windows
+
+      - name: Configure (Ubuntu)
+        if: runner.os == 'Linux'
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOURGLASS_WITH_SDL=ON
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: >
+          cmake -S . -B build -A x64 -DHOURGLASS_WITH_SDL=ON
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Run all tests
+        shell: bash   # explicit bash enables pipefail, so a failing test run is not hidden by 'tee'
+        run: |
+          mkdir -p ci-out
+          EXE=$(find build -name 'hourglass_tests' -o -name 'hourglass_tests.exe' | grep -v CMakeFiles | head -1)
+          "$EXE" 2>&1 | tee ci-out/test.log
+
+      - name: Smoke test - headless run and screenshot
+        shell: bash
+        run: |
+          EXE=$(find build -name 'hourglass' -o -name 'hourglass.exe' | grep -v CMakeFiles | head -1)
+          "$EXE" --version
+          "$EXE" -c config.json --list-profiles
+          "$EXE" -c config.json -p wet_sand --headless --seconds 3 --screenshot ci-out/shot.png
+          test -s ci-out/shot.png
+
+      - name: Smoke test - real SDL window (dummy video driver)
+        shell: bash
+        run: |
+          EXE=$(find build -name 'hourglass' -o -name 'hourglass.exe' | grep -v CMakeFiles | head -1)
+          "$EXE" -c config.json -p particles_demo --ticks 60
+          "$EXE" -c config.json --screensaver --ticks 60
+
+      - name: Python badge script tests
+        if: runner.os == 'Linux'
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Linux script tests (idle watcher and installer)
+        if: runner.os == 'Linux'
+        run: bash tests/scripts/test_linux_scripts.sh
+
+      - name: Upload test log and sample picture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.os }}
+          path: ci-out/
+
+  screensaver-windows:
+    name: Windows screensaver (hourglass.scr)
+    runs-on: windows-latest
+    # Informational: a problem here must not turn the main CI badge red.
+    continue-on-error: true
+    env:
+      SDL_VIDEODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2 (vcpkg)
+        shell: pwsh
+        run: vcpkg install sdl2:x64-windows
+      - name: Build hourglass.scr
+        shell: pwsh
+        run: |
+          cmake -S . -B build-scr -A x64 -DHOURGLASS_BUILD_TESTS=OFF -DHOURGLASS_WITH_SDL=ON `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build-scr --config Release --target hourglass_screensaver
+      - name: Run it the way Windows does
+        shell: pwsh
+        run: |
+          $dir = 'build-scr\Release'
+          Get-ChildItem $dir | Format-Table Name, Length
+          # /p (preview) must do nothing and succeed
+          $p = Start-Process -FilePath "$dir\hourglass.scr" -ArgumentList '/p','65538' -Wait -PassThru
+          Write-Host "preview exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+          # /s = run as a screensaver; --ticks makes it end by itself on the headless runner
+          $env:HOURGLASS_CONFIG = (Resolve-Path 'config.json').Path
+          $p = Start-Process -FilePath "$dir\hourglass.scr" -ArgumentList '/s','--ticks','60' -Wait -PassThru
+          Write-Host "saver exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hourglass-screensaver-windows
+          path: |
+            build-scr/Release/hourglass.scr
+            build-scr/Release/SDL2.dll
+
+  coverage:
+    name: Code coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ gcc make
+      - name: Build with coverage, run the tests, report (fails below 95% line coverage)
+        shell: bash   # pipefail: the --fail-under exit code must not be hidden by 'tee'
+        run: |
+          mkdir -p coverage
+          scripts/coverage.sh --missing --fail-under 95 --json coverage/summary.json 2>&1 | tee coverage/summary.txt
+      - name: Job summary
+        if: always()
+        run: |
+          echo '### Coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat coverage/summary.txt >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+
+  badges:
+    name: Update status badges
+    needs: [test, coverage]
+    # Only on pushes to main (pull requests never commit). Runs even if a job failed, so the
+    # badges turn red instead of going stale.
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commits the badge SVGs to badges/
+    env:
+      TEST_RESULT: ${{ needs.test.result }}
+      COVERAGE_RESULT: ${{ needs.coverage.result }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download coverage report
+        uses: actions/download-artifact@v4
+        continue-on-error: true   # missing if the coverage job failed early: the badge says "unknown"
+        with:
+          name: coverage-report
+          path: coverage
+      - name: Download test log
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: test-output-ubuntu-latest
+          path: ci-out
+      - name: Generate badges
+        run: |
+          if [ "$TEST_RESULT" = "failure" ] || [ "$COVERAGE_RESULT" = "failure" ]; then RESULT=failure
+          elif [ "$TEST_RESULT" = "cancelled" ] || [ "$COVERAGE_RESULT" = "cancelled" ]; then RESULT=cancelled
+          elif [ "$TEST_RESULT" = "success" ] && [ "$COVERAGE_RESULT" = "success" ]; then RESULT=success
+          else RESULT=unknown; fi
+          echo "Overall result: $RESULT (test=$TEST_RESULT, coverage=$COVERAGE_RESULT)"
+          python3 scripts/make_badges.py --test-log ci-out/test.log \
+            --coverage-json coverage/summary.json --ci-result "$RESULT" --out badges
+      - name: Commit badges to main
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges
+          if git diff --cached --quiet; then
+            echo "Badges unchanged."
+          else
+            git commit -m "Update status badges [skip ci]"
+            git push || { git pull --rebase origin main && git push; }
+          fi
