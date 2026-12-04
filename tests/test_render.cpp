@@ -290,7 +290,7 @@ TEST(renderer_hud_text_and_automatic_colour) {
     Scene light({"appearance.background_color=\"#ffffff\""});
     CHECK(dark.r->hud_color().r > 200);
     CHECK(light.r->hud_color().r < 80);
-    Scene fixed({"window.hud_color=\"#ff0000\""});
+    Scene fixed({"display.hud_color=\"#ff0000\""});
     CHECK_EQ(fixed.r->hud_color().r, 255);
     CHECK_EQ(fixed.r->hud_color().g, 0);
 

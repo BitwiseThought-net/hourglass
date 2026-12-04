@@ -1,0 +1,307 @@
+{
+  "_comment": "Hourglass configuration. \"active\" picks which section below runs (override with --profile NAME). The \"display\" section is shared by every section; a section may carry its own \"display\" to override it. Every setting is optional.",
+  "active": "timer_1min",
+  "display": {
+    "_comment": "GUI settings shared by all sections.",
+    "width": 800,
+    "height": 900,
+    "title": "Hourglass",
+    "fullscreen": false,
+    "resizable": true,
+    "fps": 60,
+    "vsync": true,
+    "hud_displayed": false,
+    "hud_color": null,
+    "auto_flip": false,
+    "auto_flip_pause_seconds": 3,
+    "auto_flip_pause_milliseconds": 0
+  },
+  "timer_1min": {
+    "_comment": "Timer mode: a one minute hourglass. Edit timer.* to change the time.",
+    "mode": "timer",
+    "timer": {
+      "hours": 0,
+      "minutes": 1,
+      "seconds": 0
+    }
+  },
+  "timer_90min_preview": {
+    "_comment": "A 1 h 30 m timer previewed at 90x speed (runs out in about 1 minute). Set time_scale to 1 for the real thing.",
+    "mode": "timer",
+    "timer": {
+      "hours": 1,
+      "minutes": 30,
+      "seconds": 0,
+      "time_scale": 90
+    },
+    "performance": {
+      "max_particles": 2500
+    }
+  },
+  "timer_until": {
+    "_comment": "Timer mode with a target date/time (local time). It must be in the future when you start the program - edit it first.",
+    "mode": "timer",
+    "timer": {
+      "until": "2026-12-31 23:59:00",
+      "time_scale": 1.0,
+      "on_finish": "hold"
+    }
+  },
+  "timer_loop": {
+    "_comment": "A 20 second timer that beeps, flips itself and restarts forever.",
+    "mode": "timer",
+    "timer": {
+      "duration": "20s",
+      "finish_sound": true
+    },
+    "display": {
+      "auto_flip": true,
+      "auto_flip_pause_seconds": 2
+    }
+  },
+  "particles_demo": {
+    "_comment": "Particle mode: the number of grains is the main parameter. Sand starts in the upper bulb.",
+    "mode": "particles",
+    "particles": {
+      "count": 1500
+    }
+  },
+  "particles_big_grains": {
+    "_comment": "Few, large, bouncy grains (explicit grain radius in world units).",
+    "mode": "particles",
+    "particles": {
+      "count": 120
+    },
+    "particle": {
+      "size": 17,
+      "restitution": 0.45,
+      "friction": 0.2,
+      "size_variation": 0.25,
+      "fill_fraction": 0.9
+    },
+    "appearance": {
+      "particle_color": "#d9534f"
+    }
+  },
+  "wet_sand": {
+    "_comment": "Moisture makes grains clump, stick to the glass and flow in clusters.",
+    "mode": "particles",
+    "particles": {
+      "count": 1800
+    },
+    "physics": {
+      "moisture": 0.7,
+      "bulb_friction": 0.5
+    },
+    "appearance": {
+      "particle_color": "#b08850"
+    }
+  },
+  "static_electricity": {
+    "_comment": "Static charge: grains repel each other and cling to the glass walls.",
+    "mode": "particles",
+    "particles": {
+      "count": 1500
+    },
+    "physics": {
+      "static_electricity": 0.9
+    },
+    "appearance": {
+      "particle_color": "#9ad1ff"
+    }
+  },
+  "moon_vacuum": {
+    "_comment": "Low gravity, no air: slow floating grains.",
+    "mode": "particles",
+    "particles": {
+      "count": 1500
+    },
+    "physics": {
+      "gravity": 0.165,
+      "air_pressure": 0,
+      "viscosity": 0
+    },
+    "appearance": {
+      "background_color": "#050508",
+      "particle_color": "#c9c9c9"
+    }
+  },
+  "syrup": {
+    "_comment": "Sand sinking through a thick liquid (high viscosity).",
+    "mode": "particles",
+    "particles": {
+      "count": 1500
+    },
+    "physics": {
+      "viscosity": 25
+    },
+    "appearance": {
+      "glass_color": "#d08a2a",
+      "glass_opacity": 0.35,
+      "particle_color": "#f4efe0"
+    }
+  },
+  "shaken": {
+    "_comment": "Vibrating hourglass tilted slightly.",
+    "mode": "particles",
+    "particles": {
+      "count": 1500
+    },
+    "physics": {
+      "tilt": 12,
+      "vibration": {
+        "amplitude": 0.8,
+        "frequency": 28,
+        "axis": "horizontal"
+      }
+    }
+  },
+  "conical_light_theme": {
+    "_comment": "Conical bulbs (30 degree walls) with a light colour scheme and no shadows.",
+    "mode": "timer",
+    "timer": {
+      "minutes": 2
+    },
+    "hourglass": {
+      "bulb_shape": "conical",
+      "bulb_angle": 30
+    },
+    "appearance": {
+      "background_color": "#f3efe6",
+      "outline_color": "#3b2f2f",
+      "glass_color": "#ffffff",
+      "glass_opacity": 0.5,
+      "particle_color": "#c8872e",
+      "shadows": {
+        "enabled": false
+      }
+    }
+  },
+  "gpu_large_pile": {
+    "_comment": "A large pile of fine grains. Uses the GPU when one is found (gpu.physics auto), otherwise the CPU.",
+    "mode": "particles",
+    "particles": {
+      "count": 5000
+    },
+    "particle": {
+      "size": "auto"
+    },
+    "performance": {
+      "max_particles": 20000,
+      "substeps": 3,
+      "iterations": 4
+    },
+    "gpu": {
+      "physics": "auto",
+      "render": "auto",
+      "device": 0,
+      "min_particles": 800
+    }
+  },
+  "reference_all_options": {
+    "_comment": "Every setting with its default value. Copy it and delete what you do not need.",
+    "mode": "timer",
+    "timer": {
+      "hours": 0,
+      "minutes": 1,
+      "seconds": 0,
+      "duration": null,
+      "until": null,
+      "time_scale": 1,
+      "grains_per_second": 10,
+      "min_grains": 60,
+      "on_finish": "hold",
+      "finish_sound": true,
+      "flip_duration": 1.5
+    },
+    "particles": {
+      "count": 1500
+    },
+    "particle": {
+      "size": "auto",
+      "size_variation": 0.12,
+      "fill_fraction": 0.85,
+      "initial_speed": 0,
+      "max_speed": 1000,
+      "friction": 0.45,
+      "restitution": 0.12
+    },
+    "hourglass": {
+      "height": 1000,
+      "width": 520,
+      "neck_width": "auto",
+      "neck_length": 14,
+      "bulb_shape": "classic",
+      "bulb_angle": 42,
+      "allow_clogging": false
+    },
+    "physics": {
+      "gravity": 1,
+      "tilt": 0,
+      "viscosity": 0,
+      "air_resistance": 1,
+      "air_pressure": 1,
+      "bulb_friction": 0.35,
+      "moisture": 0,
+      "static_electricity": 0,
+      "vibration": {
+        "amplitude": 0,
+        "frequency": 25,
+        "axis": "both"
+      }
+    },
+    "performance": {
+      "max_particles": 6000,
+      "substeps": 3,
+      "iterations": 4,
+      "sdf_resolution": 2.5,
+      "seed": null
+    },
+    "gpu": {
+      "physics": "auto",
+      "render": "auto",
+      "device": 0,
+      "min_particles": 800
+    },
+    "appearance": {
+      "background_color": "#14161c",
+      "background_color2": null,
+      "outline_color": "#e6e9ef",
+      "outline_width": 6,
+      "glass_color": "#9fc4ff",
+      "glass_opacity": 0.12,
+      "glass_highlights": true,
+      "cap_color": null,
+      "cap_height": 26,
+      "particle_color": "#f0c36a",
+      "particle_opacity": 1,
+      "particle_color_variation": 0.12,
+      "particle_shading": true,
+      "shadows": {
+        "enabled": true,
+        "color": "#000000",
+        "opacity": 0.4,
+        "offset": [
+          18,
+          22
+        ],
+        "blur": 8,
+        "particle_shadows": true
+      }
+    },
+    "display": {
+      "width": 800,
+      "height": 900,
+      "title": "Hourglass",
+      "fullscreen": false,
+      "resizable": true,
+      "fps": 60,
+      "vsync": true,
+      "hud_displayed": false,
+      "hud_color": null,
+      "auto_flip": false,
+      "auto_flip_pause_seconds": 3,
+      "auto_flip_pause_milliseconds": 0
+    }
+  }
+}

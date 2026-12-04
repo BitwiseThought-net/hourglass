@@ -95,7 +95,7 @@ Renderer::Renderer(const Config& cfg, const Geometry& geom) : cfg_(cfg), geom_(g
 Color Renderer::background_at(double t) const { return mix(bg_, bg2_, clampd(t, 0.0, 1.0)); }
 
 Color Renderer::hud_color() const {
-    if (!cfg_.window.hud_color.empty()) return color_of(cfg_.window.hud_color, "window.hud_color");
+    if (!cfg_.display.hud_color.empty()) return color_of(cfg_.display.hud_color, "display.hud_color");
     const Color mid = mix(bg_, bg2_, 0.5);
     const double lum = 0.2126 * mid.r + 0.7152 * mid.g + 0.0722 * mid.b;
     return lum > 140 ? Color{20, 22, 28, 235} : Color{235, 238, 245, 235};

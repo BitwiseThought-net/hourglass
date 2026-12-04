@@ -18,8 +18,8 @@ struct TimerCfg {
     std::string until;     // empty = unset
     double time_scale = 1, grains_per_second = 10;
     int min_grains = 60;
-    std::string on_finish = "hold";
-    double restart_delay = 3, flip_duration = 1.5;
+    std::string on_finish = "hold";  // hold or exit
+    double flip_duration = 1.5;
     bool finish_sound = true;
 };
 
@@ -91,13 +91,16 @@ struct AppearanceCfg {
     ShadowCfg shadows;
 };
 
-struct WindowCfg {
+struct DisplayCfg {
     int width = 800, height = 900;
     std::string title = "Hourglass";
     bool fullscreen = false, resizable = true;
     int fps = 60;
-    bool vsync = true, show_hud = true;
+    bool vsync = true, hud_displayed = false;
     std::string hud_color;  // empty = automatic
+    // Flip the glass by itself once all the sand has run out, after a pause.
+    bool auto_flip = false;
+    double auto_flip_pause = 3.0;  // seconds (auto_flip_pause_seconds + auto_flip_pause_milliseconds)
 };
 
 struct Config {
@@ -110,7 +113,7 @@ struct Config {
     PerformanceCfg performance;
     GpuCfg gpu;
     AppearanceCfg appearance;
-    WindowCfg window;
+    DisplayCfg display;
     Json merged;  // the full validated settings (used by --print-config)
 };
 
@@ -121,8 +124,19 @@ Json default_config_json();
 Config config_from_json(const Json& user);
 // Read and parse a JSON file without validating it.
 Json read_config_json(const std::string& path);
+// A combined file holds one object per setup ("profile"), each with the same layout as a
+// single-setup file, plus an optional shared "display" section and an "active" key naming the
+// profile to use:  { "active": "wet_sand", "display": {...}, "wet_sand": {...}, "syrup": {...} }
+// A file is combined when it has an "active" key or a profile is asked for by name.
+bool is_combined_config(const Json& file, const std::string& wanted_profile);
+// Names of the profiles in a combined file, in file order.
+std::vector<std::string> profile_names(const Json& file);
+// Picks the profile (wanted, else "active") out of a combined file and returns it as a normal
+// single-setup object, with the shared "display" settings underneath the profile's own.
+// A file that is not combined is returned unchanged.  Throws ConfigError for unknown names.
+Json select_profile(const Json& file, const std::string& wanted_profile, std::string* chosen = nullptr);
 // Read, parse and validate a file (empty path = defaults only).
-Config load_config(const std::string& path);
+Config load_config(const std::string& path, const std::string& profile = "");
 // Apply a dotted override such as "particles.count=500" to a JSON object.
 void apply_override(Json& user, const std::string& assignment);
 

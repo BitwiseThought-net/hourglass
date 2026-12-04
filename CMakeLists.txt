@@ -94,7 +94,7 @@ if(WIN32 AND HG_SDL_FOUND AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)
 endif()
 
 install(TARGETS hourglass RUNTIME DESTINATION bin)
-install(DIRECTORY configs/ DESTINATION share/hourglass/configs)
+install(FILES config.json DESTINATION share/hourglass)
 
 # ----------------------------------------------------------------------- tests
 if(HOURGLASS_BUILD_TESTS)

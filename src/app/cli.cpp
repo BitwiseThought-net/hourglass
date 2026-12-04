@@ -31,6 +31,8 @@ usage: hourglass [config.json] [options]
       --seed N           random seed (repeatable runs)
       --gpu MODE         GPU physics: auto, on or off
       --gpu-render MODE  GPU drawing: auto, on or off
+  -p, --profile NAME     use this section of a combined config file (default: its "active")
+      --list-profiles    list the sections of the config file, then exit
       --list-gpus        show the GPUs OpenCL can use, then exit
       --print-config     print the complete effective configuration, then exit
       --check            build the world, print what would run, then exit
@@ -84,6 +86,11 @@ CliOptions parse_cli(const std::vector<std::string>& args) {
         else if (a == "--print-config") o.print_config = true;
         else if (a == "--check") o.check = true;
         else if (a == "--list-gpus") o.list_gpus = true;
+        else if (a == "--list-profiles") o.list_profiles = true;
+        else if (a == "-p") {
+            if (i + 1 >= args.size()) throw ConfigError("option -p needs a value");
+            o.profile = args[++i];
+        } else if (take_value(args, i, "--profile", v)) o.profile = v;
         else if (a == "--headless") o.headless = true;
         else if (a == "-c" || take_value(args, i, "--config", v)) {
             if (a == "-c") {
@@ -146,7 +153,21 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
             return 0;
         }
 
-        Json user = o.config_path.empty() ? Json::object() : read_config_json(o.config_path);
+        Json user = Json::object();
+        if (!o.config_path.empty()) {
+            const Json file = read_config_json(o.config_path);
+            if (o.list_profiles) {
+                const std::string* active = nullptr;
+                const Json* a = file.find("active");
+                if (a && a->is_string()) active = &a->as_string();
+                for (const std::string& n : profile_names(file))
+                    out << (active && *active == n ? "* " : "  ") << n << "\n";
+                return 0;
+            }
+            user = select_profile(file, o.profile);
+        } else if (o.list_profiles || !o.profile.empty()) {
+            throw ConfigError("--profile and --list-profiles need a config file");
+        }
         for (const std::string& s : o.sets) apply_override(user, s);
         const Config cfg = config_from_json(user);
         if (o.print_config) {

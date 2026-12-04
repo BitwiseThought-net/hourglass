@@ -8,7 +8,7 @@ namespace hg {
 
 class NullPlatform : public Platform {
 public:
-    bool open(const WindowCfg& cfg, const std::string& render_mode, int* w, int* h,
+    bool open(const DisplayCfg& cfg, const std::string& render_mode, int* w, int* h,
               std::string* error) override {
         if (fail_open) {
             if (error) *error = "scripted open failure";
