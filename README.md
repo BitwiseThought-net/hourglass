@@ -1,4 +1,5 @@
-# Hourglass - 2D sand physics simulation & screensaver
+# Hourglass - 2D sand physics simulation (C++)
+
 [![CI](badges/ci-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
 [![Coverage](badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
 [![Tests Passing](badges/tests-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
