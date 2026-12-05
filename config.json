@@ -212,39 +212,6 @@
       "hud_displayed": false
     }
   },
-  "default_loop": {
-    "_comment": "Endless loop leveraging available GPU: the sand falls, the glass flips itself, repeat.",
-    "mode": "particles",
-    "particles": {
-      "count": 200000
-    },
-    "display": {
-      "auto_flip": true,
-      "auto_flip_pause_seconds": 2,
-      "hud_displayed": false
-    },
-    "particle": {
-      "size": 2,
-      "fill_fraction": 0.9
-    },
-    "hourglass": {
-      "height": 500,
-      "width": 250,
-      "neck_width": 7,
-      "allow_clogging": false
-    },
-    "performance": {
-      "max_particles": 200000,
-      "substeps": 3,
-      "iterations": 4
-    },
-    "gpu": {
-      "physics": "auto",
-      "render": "auto",
-      "device": 0,
-      "min_particles": 800
-    }
-  },
   "reference_all_options": {
     "_comment": "Every setting with its default value. Copy it and delete what you do not need.",
     "mode": "timer",

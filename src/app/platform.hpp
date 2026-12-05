@@ -48,6 +48,8 @@ public:
     virtual void draw_layers(const LayerFrame&) {}
     virtual void toggle_fullscreen() {}
     virtual void set_title(const std::string&) {}
+    virtual void set_fullscreen(bool) {}
+    virtual void set_window_size(int, int) {}
     virtual void set_cursor_visible(bool) {}
     virtual void beep() {}
     virtual std::string describe() const { return "none"; }

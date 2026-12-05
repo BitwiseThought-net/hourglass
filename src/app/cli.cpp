@@ -186,6 +186,19 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
         std::string profile = o.profile;
         if (o.screensaver && config_path.empty()) config_path = find_saver_config();
 
+        // Picks the section of a combined file (or takes a flat file whole) and applies --set overrides.
+        // Used for the first load and again whenever the file changes while the program runs.
+        auto resolve = [&](const Json& file) {
+            std::string prof = profile;
+            if (o.screensaver && prof.empty()) {
+                const Json* s = file.find("screensaver");  // optional: which section the saver runs
+                if (s && s->is_string()) prof = s->as_string();
+            }
+            Json u = select_profile(file, prof);
+            for (const std::string& s : o.sets) apply_override(u, s);
+            return u;
+        };
+
         Json user = Json::object();
         if (!config_path.empty()) {
             const Json file = read_config_json(config_path);
@@ -197,16 +210,13 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
                     out << (active && *active == n ? "* " : "  ") << n << "\n";
                 return 0;
             }
-            if (o.screensaver && profile.empty()) {
-                const Json* s = file.find("screensaver");  // optional: which section the saver runs
-                if (s && s->is_string()) profile = s->as_string();
-            }
-            user = select_profile(file, profile);
-        } else if (o.list_profiles || !o.profile.empty()) {
-            throw ConfigError("--profile and --list-profiles need a config file");
+            user = resolve(file);
+        } else {
+            if (o.list_profiles || !o.profile.empty())
+                throw ConfigError("--profile and --list-profiles need a config file");
+            for (const std::string& s : o.sets) apply_override(user, s);
         }
-        for (const std::string& s : o.sets) apply_override(user, s);
-        const Config cfg = config_from_json(user);
+        Config cfg = config_from_json(user);
         if (o.print_config) {
             out << cfg.merged.dump(2) << "\n";
             return 0;
@@ -249,6 +259,20 @@ int run_cli(const std::vector<std::string>& args, std::ostream& out, std::ostrea
         }
 
         AppOptions ao;
+        if (!config_path.empty()) {
+            // Watch the file: a saved change is re-read and applied to the running window.  A file that
+            // no longer parses is reported and the settings in use are kept.
+            ao.watch.path = config_path;
+            ao.watch.reload = [&cfg, config_path, resolve](std::string* why) {
+                try {
+                    cfg = config_from_json(resolve(read_config_json(config_path)));
+                    return true;
+                } catch (const std::exception& e) {
+                    if (why) *why = e.what();
+                    return false;
+                }
+            };
+        }
         ao.render_mode = cfg.gpu.render;
         ao.max_ticks = o.ticks;  // --ticks also bounds a windowed run (used by the CI smoke tests)
         if (o.screensaver) {

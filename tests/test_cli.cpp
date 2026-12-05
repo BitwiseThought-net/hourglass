@@ -267,3 +267,38 @@ TEST(cli_rejects_overflowing_numbers) {
     CHECK_EQ(cli({"--seconds", "2000000000"}).code, 1);
     CHECK_EQ(cli({"--particles", "-5"}).code, 1);
 }
+
+namespace {
+// Rewrites a file after a given number of polls, like an editor saving while the window runs.
+struct EditingPlatform : NullPlatform {
+    std::string path, first, second;
+    long at = 0;
+    std::vector<Event> poll() override {
+        if (polls + 1 == at) std::ofstream(path, std::ios::binary | std::ios::trunc) << second;
+        return NullPlatform::poll();
+    }
+};
+}  // namespace
+
+TEST(cli_applies_config_edits_while_running) {
+    const std::string good_a = R"({"display":{"title":"AAA"},"performance":{"sdf_resolution":5,"seed":3},"gpu":{"physics":"off"},"timer":{"duration":"3s","min_grains":60}})";
+    const std::string good_b = R"({"display":{"title":"BBB"},"performance":{"sdf_resolution":5,"seed":3},"gpu":{"physics":"off"},"timer":{"duration":"3s","min_grains":60}})";
+    const std::string path = write_file("live.json", good_a);
+    EditingPlatform p;
+    p.path = path;
+    p.second = good_b;
+    p.at = 20;
+    Result r = cli({path, "--ticks", "120"}, &p);
+    CHECK_EQ(r.code, 0);
+    CHECK_EQ(p.title, std::string("BBB"));
+
+    EditingPlatform q;  // a save that does not parse: reported, old settings stay
+    write_file("live.json", good_a);
+    q.path = path;
+    q.second = "{ not json";
+    q.at = 20;
+    r = cli({path, "--ticks", "120"}, &q);
+    CHECK_EQ(r.code, 0);
+    CHECK_EQ(q.title, std::string("AAA"));
+    std::remove(path.c_str());
+}

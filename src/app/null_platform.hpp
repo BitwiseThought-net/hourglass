@@ -52,6 +52,8 @@ public:
     }
     void toggle_fullscreen() override { ++fullscreen_toggles; }
     void set_title(const std::string& t) override { title = t; }
+    void set_fullscreen(bool f) override { fullscreen = f; ++fullscreen_sets; }
+    void set_window_size(int w, int h) override { sized_w = w; sized_h = h; }
     void set_cursor_visible(bool v) override { cursor_visible = v; }
     void beep() override { ++beeps; }
     std::string describe() const override { return "null platform"; }
@@ -62,7 +64,9 @@ public:
     bool gpu = false, fail_open = false, cursor_visible = true;
     double frame_seconds = 1.0 / 60.0;
     long polls = 0, presented = 0, layer_frames = 0, backdrop_uploads = 0, overlay_uploads = 0;
-    long fullscreen_toggles = 0, beeps = 0;
+    long fullscreen_toggles = 0, fullscreen_sets = 0, beeps = 0;
+    bool fullscreen = false;
+    int sized_w = 0, sized_h = 0;
     size_t last_shadow_verts = 0, last_grain_verts = 0;
     double slept = 0;
     std::string title, opened_with;
