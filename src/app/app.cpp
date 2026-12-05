@@ -3,13 +3,62 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <functional>
+#include <sstream>
 
 namespace hg {
 
 App::App(WorldFactory factory, Platform& platform, AppOptions options)
     : factory_(std::move(factory)), platform_(platform), opt_(std::move(options)) {
     build_world();
+    applied_ = world_->cfg.display;
+    if (opt_.screensaver) applied_.fullscreen = !opt_.embedded;
     saver_.start(platform_.now());
+    if (!opt_.watch.path.empty()) watch_known_ = read_watched(&watch_hash_);
+}
+
+bool App::read_watched(std::size_t* hash) const {
+    std::ifstream in(opt_.watch.path, std::ios::binary);
+    if (!in) return false;  // missing for a moment (editors replace files on save): not a change
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    *hash = std::hash<std::string>{}(ss.str());
+    return true;
+}
+
+bool App::check_config(double now) {
+    if (opt_.watch.path.empty() || !opt_.watch.reload) return false;
+    if (now - watch_last_ < opt_.watch.interval) return false;
+    watch_last_ = now;
+    std::size_t h = 0;
+    if (!read_watched(&h)) return false;
+    if (watch_known_ && h == watch_hash_) return false;
+    watch_known_ = true;
+    watch_hash_ = h;
+    std::string why;
+    if (!opt_.watch.reload(&why)) {
+        reload_error_ = why;
+        std::fprintf(stderr, "[hourglass] config reload failed, keeping current settings: %s\n", why.c_str());
+        return false;
+    }
+    reload_error_.clear();
+    build_world();
+    apply_display();
+    ++reloads_;
+    return true;
+}
+
+// Applies the display settings that can change on a live window.  The window size follows the file
+// unless the glass is fullscreen; gpu.render and vsync only take effect on the next start.
+void App::apply_display() {
+    DisplayCfg d = world_->cfg.display;
+    if (opt_.screensaver) d.fullscreen = !opt_.embedded;  // a screensaver always fills the screen
+    if (d.title != applied_.title) platform_.set_title(d.title);
+    if (d.fullscreen != applied_.fullscreen) platform_.set_fullscreen(d.fullscreen);
+    if (!d.fullscreen && !opt_.embedded && (d.width != applied_.width || d.height != applied_.height))
+        platform_.set_window_size(d.width, d.height);
+    applied_ = d;
 }
 
 void App::build_world() {
@@ -253,11 +302,11 @@ int App::run() {
 
     double accum = 0, fps_clock = platform_.now(), last = fps_clock;
     int fps_frames = 0;
-    const double frame_budget = 1.0 / std::max(world_->cfg.display.fps, 1);
     while (!quit_) {
         for (const Event& e : platform_.poll()) handle(e);
         if (quit_) break;
         const double t = platform_.now();
+        check_config(t);
         const double dt = std::min(t - last, 0.1);
         last = t;
         if (!paused_) accum += dt;
@@ -278,6 +327,7 @@ int App::run() {
         }
         draw_and_present();
         if (!world_->cfg.display.vsync) {
+            const double frame_budget = 1.0 / std::max(world_->cfg.display.fps, 1);
             const double spent = platform_.now() - t;
             if (spent < frame_budget) platform_.sleep(frame_budget - spent);
         }

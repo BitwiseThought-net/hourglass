@@ -343,6 +343,17 @@ controller opens the neck wider to keep to the schedule.
 
 See section 4.
 
+### Live reload
+
+The window and the screensaver watch the config file they were started with. When it is saved
+with new content, the settings are re-read and applied within about half a second: the glass
+restarts with the new sand, physics, look and timer, the window title and fullscreen setting
+follow, and a windowed glass takes the new `display.width` and `display.height`. If the saved file
+does not parse, a message goes to the console and the settings in use are kept until the next save.
+`gpu.render` and `display.vsync` are read at start-up only. Command line `--set` overrides still
+apply after a reload, and in a combined file the `active` (or `screensaver`) section is chosen again,
+so you can switch sections by editing the file.
+
 ## 6. Sections in `config.json`
 
 | Section | Shows |

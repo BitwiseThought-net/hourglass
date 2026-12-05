@@ -385,3 +385,122 @@ TEST(app_auto_flip_takes_precedence_over_exit_on_finish) {
     for (int i = 0; i < 120; ++i) app.tick(1.0 / 60);
     CHECK(!app.quit_requested());
 }
+
+// ---- live config reload ----
+#include <filesystem>
+#include <fstream>
+
+namespace {
+void write_text(const std::filesystem::path& p, const std::string& t) {
+    std::ofstream f(p, std::ios::binary | std::ios::trunc);
+    f << t;
+}
+}  // namespace
+
+TEST(app_reloads_config_when_the_file_changes) {
+    namespace fs = std::filesystem;
+    const fs::path path = fs::temp_directory_path() / "hg_reload_cfg.json";
+    write_text(path, "v1");
+    int title_gen = 1;
+    bool fail = false;
+    int calls = 0;
+    AppOptions opt;
+    opt.watch.path = path.string();
+    opt.watch.interval = 1.0;
+    opt.watch.reload = [&](std::string* why) {
+        ++calls;
+        if (fail) {
+            *why = "bad json";
+            return false;
+        }
+        title_gen = 2;
+        return true;
+    };
+    NullPlatform plat;
+    WorldFactory f = [&]() {
+        Json u = Json::object();
+        apply_override(u, "performance.sdf_resolution=5");
+        apply_override(u, "timer.duration=\"3s\"");
+        apply_override(u, "timer.min_grains=60");
+        apply_override(u, "display.title=\"t" + std::to_string(title_gen) + "\"");
+        apply_override(u, std::string("display.width=") + (title_gen == 1 ? "320" : "400"));
+        apply_override(u, "display.height=360");
+        apply_override(u, std::string("display.fullscreen=") + (title_gen == 1 ? "false" : "true"));
+        return std::make_pair(build_world(config_from_json(u)), std::string("CPU"));
+    };
+    App app(f, plat, opt);
+    CHECK(!app.check_config(10.0));  // unchanged file
+    CHECK_EQ(calls, 0);
+    write_text(path, "v2");
+    CHECK(!app.check_config(10.2));  // within the interval: not looked at yet
+    CHECK(app.check_config(11.5));
+    CHECK_EQ(app.reloads(), 1);
+    CHECK_EQ(app.world().cfg.display.title, std::string("t2"));
+    CHECK_EQ(plat.title, std::string("t2"));
+    CHECK_EQ(plat.fullscreen_sets, 1);
+    CHECK(!app.check_config(13.0));  // same content again: nothing to do
+    CHECK_EQ(calls, 1);
+
+    // A broken save is reported and the running settings stay.
+    fail = true;
+    write_text(path, "broken");
+    CHECK(!app.check_config(15.0));
+    CHECK_EQ(app.reload_error(), std::string("bad json"));
+    CHECK_EQ(app.reloads(), 1);
+    CHECK(!app.check_config(17.0));  // not retried until the file changes again
+    CHECK_EQ(calls, 2);
+    fail = false;
+    write_text(path, "fixed");
+    CHECK(app.check_config(19.0));
+    CHECK(app.reload_error().empty());
+
+    // The file vanishing for a moment (atomic save) is not a change.
+    fs::remove(path);
+    CHECK(!app.check_config(21.0));
+    write_text(path, "fixed");
+    CHECK(!app.check_config(23.0));
+    fs::remove(path);
+
+    // A window that is not fullscreen follows a new size.
+    AppOptions o2;
+    o2.watch.path = path.string();
+    o2.watch.reload = [&](std::string*) { title_gen = 1; return true; };
+    write_text(path, "a");
+    title_gen = 2;
+    NullPlatform plat2;
+    App app2(f, plat2, o2);
+    write_text(path, "b");
+    CHECK(app2.check_config(5.0));
+    CHECK_EQ(plat2.sized_w, 320);  // back to a window: it takes the configured size
+    CHECK_EQ(plat2.sized_h, 360);
+    CHECK_EQ(plat2.fullscreen_sets, 1);
+    fs::remove(path);
+}
+
+TEST(app_without_watch_never_reloads) {
+    NullPlatform plat;
+    App app(timer_factory(), plat);
+    CHECK(!app.check_config(100.0));
+    AppOptions o;
+    o.watch.path = "/nonexistent/hg.json";
+    o.watch.reload = [](std::string*) { return true; };
+    App app2(timer_factory(), plat, o);
+    CHECK(!app2.check_config(100.0));
+}
+
+TEST(app_screensaver_reload_stays_fullscreen) {
+    namespace fs = std::filesystem;
+    const fs::path path = fs::temp_directory_path() / "hg_reload_saver.json";
+    write_text(path, "1");
+    AppOptions o;
+    o.screensaver = true;
+    o.watch.path = path.string();
+    o.watch.reload = [](std::string*) { return true; };
+    NullPlatform plat;
+    App app(timer_factory(), plat, o);
+    write_text(path, "2");
+    CHECK(app.check_config(3.0));
+    CHECK_EQ(plat.fullscreen_sets, 0);  // the saver was already fullscreen: no change
+    CHECK_EQ(plat.sized_w, 0);
+    fs::remove(path);
+}

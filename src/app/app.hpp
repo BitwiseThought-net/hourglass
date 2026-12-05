@@ -19,7 +19,16 @@ namespace hg {
 // description of the physics backend ("CPU", "GPU (...)").
 using WorldFactory = std::function<std::pair<std::unique_ptr<World>, std::string>()>;
 
+// Config file to watch while running.  reload() re-reads and re-applies the settings; it returns false
+// (and says why) when the file does not parse, in which case the settings in use are kept.
+struct ConfigWatch {
+    std::string path;                                       // empty = no watching
+    double interval = 0.5;                                  // seconds between checks
+    std::function<bool(std::string* why)> reload;
+};
+
 struct AppOptions {
+    ConfigWatch watch;
     long max_ticks = -1;        // stop after this many physics ticks (-1 = run until quit)
     double physics_dt = 1.0 / 60.0;
     std::string render_mode = "auto";  // auto | on | off  (gpu.render)
@@ -40,6 +49,11 @@ public:
     void flip();
     double fit_angle() const;
     void reset();
+    // Re-reads the watched config file when its content changed (checked at most every watch.interval
+    // seconds).  Returns true when new settings were applied.
+    bool check_config(double now);
+    long reloads() const { return reloads_; }
+    const std::string& reload_error() const { return reload_error_; }
     void handle(const Event& e);
     std::vector<HudLine> hud_lines() const;
     // Software render of the current state at the current window size.
@@ -65,6 +79,8 @@ private:
     void finish();
     void draw_and_present();
     void build_world();
+    void apply_display();
+    bool read_watched(std::size_t* hash) const;
     static std::string clock_text(double seconds);
 
     WorldFactory factory_;
@@ -82,6 +98,12 @@ private:
     double flip_t_ = 0, flip_from_ = 0;
     double fps_ = 0;
     DismissDetector saver_;
+    DisplayCfg applied_;  // display settings currently in effect
+    std::size_t watch_hash_ = 0;
+    bool watch_known_ = false;
+    double watch_last_ = -1e9;
+    long reloads_ = 0;
+    std::string reload_error_;
 
     // draw caches
     Framebuffer frame_, backdrop_, overlay_base_, overlay_;

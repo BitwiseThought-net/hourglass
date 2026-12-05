@@ -145,6 +145,12 @@ public:
         const Uint32 flags = SDL_GetWindowFlags(window_);
         SDL_SetWindowFullscreen(window_, (flags & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     }
+    void set_fullscreen(bool f) override {
+        if (window_) SDL_SetWindowFullscreen(window_, f ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    }
+    void set_window_size(int w, int h) override {
+        if (window_ && w > 0 && h > 0) SDL_SetWindowSize(window_, w, h);
+    }
     void set_cursor_visible(bool v) override { SDL_ShowCursor(v ? SDL_ENABLE : SDL_DISABLE); }
     void set_title(const std::string& t) override {
         if (window_) SDL_SetWindowTitle(window_, t.c_str());
