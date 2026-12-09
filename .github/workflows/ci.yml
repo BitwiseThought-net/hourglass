@@ -20,7 +20,7 @@ jobs:
     env:
       SDL_VIDEODRIVER: dummy   # run the real SDL app without a display
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install SDL2 (Ubuntu)
         if: runner.os == 'Linux'
@@ -94,7 +94,7 @@ jobs:
     env:
       SDL_VIDEODRIVER: dummy
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2 (vcpkg)
         shell: pwsh
         run: vcpkg install sdl2:x64-windows
@@ -130,7 +130,7 @@ jobs:
     name: Code coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install tools
         run: |
           sudo apt-get update
@@ -166,7 +166,7 @@ jobs:
       TEST_RESULT: ${{ needs.test.result }}
       COVERAGE_RESULT: ${{ needs.coverage.result }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download coverage report
         uses: actions/download-artifact@v4
         continue-on-error: true   # missing if the coverage job failed early: the badge says "unknown"
