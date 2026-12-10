@@ -1,6 +1,7 @@
 # Hourglass simulation & screensaver
 
 [![CI](badges/ci-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
+[![Secret scan](https://github.com/BitwiseThought-net/hourglass/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/secret-scan.yml)
 [![Coverage](badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
 [![Tests Passing](badges/tests-badge.svg)](https://github.com/BitwiseThought-net/hourglass/actions/workflows/ci.yml)
 
